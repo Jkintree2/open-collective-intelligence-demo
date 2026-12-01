@@ -51,9 +51,10 @@ The platform starts to talk back: it answers questions from what people have pos
 
 ### Prototype v0.2, the caterpillar, released November 6, 2026
 
+### Prototype v0.3, Unify the functions of Write and Ask into a single Home page that replaces the separate Write and Ask menu items and pages.
+
 ### Later, upcoming 
 
-* v0.3, Unify the functions of Write and Ask into a single Home page that replaces the separate Write and Ask menu items and pages.
 * v0.4, Adapt the prototype to use a small language model that runs on smartphones to allow for the decentralized use of a shared database period
 *  v0.5,  Guidelines for reaching consensus decisions written, and copied into the system prompt.
 *  v0.6, Integrating the prototype with the Interplanetary File System so decisions made by assemblies and juries of people can be stored in IPFS.
