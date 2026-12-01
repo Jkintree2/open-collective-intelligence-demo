@@ -51,7 +51,7 @@ The platform starts to talk back: it answers questions from what people have pos
 
 ### Prototype v0.2, the caterpillar, released November 6, 2026
 
-### Prototype v0.3, Unify the functions of Write and Ask into a single Home page that replaces the separate Write and Ask menu items and pages.
+### Prototype v0.3, Unify the functions of Write and Ask into a single Home page that replaces the separate Write and Ask menu items and pages, released November 11, 2026
 
 ### Later, upcoming 
 
