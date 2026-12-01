@@ -55,7 +55,7 @@ The platform starts to talk back: it answers questions from what people have pos
 
 ### Later, upcoming 
 
-* v0.4, Adapt the prototype to use a small language model that runs on smartphones to allow for the decentralized use of a shared database period
+* v0.4, Adapt the prototype to use a small language model that runs on smartphones to allow for the decentralized use of a shared database.
 *  v0.5,  Guidelines for reaching consensus decisions written, and copied into the system prompt.
 *  v0.6, Integrating the prototype with the Interplanetary File System so decisions made by assemblies and juries of people can be stored in IPFS.
 * v0.7 Enable the prototype to use tools such as a calculator, and external resources such as Wikidata.
