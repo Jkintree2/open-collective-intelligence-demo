@@ -57,11 +57,11 @@ The platform starts to talk back: it answers questions from what people have pos
 
 * v0.4, Adapt the prototype to use a small language model that runs on smartphones to allow for the decentralized use of a shared database.
 * v0.5, Use WiFi to create a cluster of smartphones in the same room running the oci software together.
-* v0.7, Test other database software such as SurrealDB for decentralized and cluster storage of shared database. 
-* * v0.7,  Develop guidelines for reaching consensus decisions, written and copied into the system prompt.
-*  v0.8, Integrating the prototype with the Interplanetary File System so decisions made by assemblies and juries of people can be stored in IPFS.
+* v0.6, Test other database software such as SurrealDB for decentralized and cluster storage of shared database. 
+* v0.7,  Develop guidelines for reaching consensus decisions, written and copied into the system prompt.
+* v0.8, Integrating the prototype with the Interplanetary File System so decisions made by assemblies and juries of people can be stored in IPFS.
 * v0.9 Enable the prototype to use tools such as a calculator, and external resources such as Wikidata.
-*  v1.0 Adapting the prototype to work with a voice interface so it can be used by people who have phones that do not have screens; the butterfly release.
+* v1.0 Adapting the prototype to work with a voice interface so it can be used by people who have phones that do not have screens; the butterfly release.
 
 ## Taking part
 
