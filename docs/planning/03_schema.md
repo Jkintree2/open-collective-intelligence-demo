@@ -791,11 +791,11 @@ ORDER BY score DESC
 
 Python picks each result's link: an issue to itself, a solution to its first issue, evidence to the first issue it is about directly or through a solution. Evidence about other evidence only is listed without a link.
 
-**Q27. Posts.** Rows are decorated like the feed, so their chips link to issue pages.
+**Q27. Posts.** Rows are decorated like the feed, so their chips link to issue pages. `$limit` is 20 for the search page; a question asked of the whole database reads 60 (`ask.RECORD_SEARCHED_POSTS`, since 9 December 2026).
 
 ```cypher
 CALL db.index.fulltext.queryNodes('post_text', $query) YIELD node, score
-WITH node, score ORDER BY score DESC LIMIT 20
+WITH node, score ORDER BY score DESC LIMIT $limit
 RETURN node.id AS id, node.text AS text, node.display_name AS display_name,
        node.anonymous AS anonymous, node.created_at AS created_at, node.seed AS seed,
        node.edited_at AS edited_at

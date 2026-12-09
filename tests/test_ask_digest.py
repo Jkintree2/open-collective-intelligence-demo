@@ -204,7 +204,7 @@ def test_a_solution_under_two_issues_is_shown_on_the_one_the_question_is_about()
 
 def test_a_post_behind_a_top_solution_is_shown_on_the_issue_the_question_is_about(monkeypatch):
     issues = {"homelessness": "Homelessness", "world government": "World government"}
-    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query: [])
+    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query, limit=20: [])
     monkeypatch.setattr(ask.graph_search, "search_names", lambda query: [
         {"label": "Issue", "key": "homelessness", "solution_homes": [], "evidence_homes": []}])
     monkeypatch.setattr(ask.graph, "post_structure", lambda ids: {})
@@ -263,7 +263,7 @@ def test_a_whole_record_question_looks_for_its_topic_not_the_documents_it_names(
     """John, 29 October: the names and the posts that pick the issues are both found with ask.issue_query. John,
     3 November: then the solutions named after the document it names are looked for, picking no issue."""
     searched = []
-    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query: searched.append(query) or [])
+    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query, limit=20: searched.append(query) or [])
     monkeypatch.setattr(ask.graph_search, "search_names", lambda query: searched.append(query) or [])
     monkeypatch.setattr(ask.graph, "post_structure", lambda ids: {})
     for name in ("top_solutions", "top_opposed", "top_evidence"):
@@ -279,7 +279,7 @@ A25 = "Use money from global carbon tax to realize Article 25 of the UDHR"
 def crowded(monkeypatch, read: list[list[str]]):
     """A record whose top ten solutions hold four unread stance posts each, and a solution named after the UDHR,
     proposed in one post and approved in another. `read` gets each list of post ids asked for."""
-    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query: [])
+    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query, limit=20: [])
     monkeypatch.setattr(ask.graph_search, "search_names", lambda query: [
         {"label": "Solution", "key": "a25", "name": A25, "score": 0.7}] if "udhr" in query else [])
     monkeypatch.setattr(ask.graph, "post_structure", lambda ids: {})
@@ -385,7 +385,7 @@ def abortion_record(monkeypatch, found_posts: list[dict]):
     monkeypatch.setattr(ask.graph_search, "search_names", lambda query: [
         {"label": "Issue", "key": "abortion rights", "name": "Abortion rights", "solution_homes": [],
          "evidence_homes": []}])
-    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query: [dict(row) for row in found_posts])
+    monkeypatch.setattr(ask.graph_search, "search_posts", lambda query, limit=20: [dict(row) for row in found_posts])
     monkeypatch.setattr(ask.graph, "post_structure", lambda ids: {
         pid: [{"rel": "CLAIM", "to_key": "abortion rights"}] for pid in ids if pid == "roe"})
     monkeypatch.setattr(ask.graph, "issue_header", lambda key: {"key": key, "name": issues[key], "children": []})
@@ -422,10 +422,36 @@ def test_a_post_found_by_its_words_is_read_though_linked_to_nothing(monkeypatch)
     built = ask.record_digest("Has anyone said anything about abortion?")
     read = {source.post_id: source for source in built.sources.values() if source.kind == "post"}
     assert (read["unlinked"].name, read["unlinked"].href, read["unlinked"].issue) == ("Anonymous", None, None)
-    # The post search's first five, in its order; one already read under its issue is not read twice.
+    # One already read under its issue is not read twice.
     assert "roe" in read and read["roe"].text.startswith(roe["text"][:40])
-    assert {"bare-0", "bare-1", "bare-2"} <= set(read) and not {"bare-3", "bare-4", "bare-5"} & set(read)
+    assert {f"bare-{n}" for n in range(6)} <= set(read)
     assert len([pid for pid in read if pid in ("unlinked", "roe")]) == 2
+
+
+def test_only_the_first_found_posts_are_read(monkeypatch):
+    others = [dict(post(f"bare-{n}", 10, f"Abortion, said again {n}.", name="Ada Okafor"), edited_at=None)
+              for n in range(ask.RECORD_FOUND_POSTS + 3)]
+    abortion_record(monkeypatch, others)
+    built = ask.record_digest("Has anyone said anything about abortion?")
+    read = {source.post_id for source in built.sources.values() if source.kind == "post"}
+    assert len(read & {row["id"] for row in others}) == ask.RECORD_FOUND_POSTS
+    assert f"bare-{ask.RECORD_FOUND_POSTS}" not in read
+
+
+def test_a_post_holding_every_word_asked_is_read_before_posts_that_repeat_a_few(monkeypatch):
+    """John, 9 December 2026 ("Organization"): a statement naming an organization working for world government was
+    found by the question's words and never read, because posts repeating "world government" scored above it."""
+    crowd = [dict(post(f"crowd-{n}", 10, f"World government, world court, world law {n}. " * 3), edited_at=None)
+             for n in range(15)]
+    named = dict(post("idgr", 11, "The Initiative for a Democratic Global Republic, (IDGR) is an organization "
+                                  "that is working for world government. idgr.org"), edited_at=None)
+    abortion_record(monkeypatch, crowd + [named])
+    asked = []
+    monkeypatch.setattr(ask.graph_search, "search_posts",
+                        lambda query, limit=20: asked.append(limit) or [dict(row) for row in crowd + [named]])
+    built = ask.record_digest("Are there any organizations working for world government?")
+    assert asked == [ask.RECORD_SEARCHED_POSTS] and ask.RECORD_SEARCHED_POSTS > 20
+    assert "idgr" in {source.post_id for source in built.sources.values() if source.kind == "post"}
 
 
 def test_a_digest_knows_the_posts_behind_each_solution():

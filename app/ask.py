@@ -44,7 +44,11 @@ DOCUMENT_SOLUTIONS = 5  # solutions named after a guiding document a whole-recor
 RECORD_STANCE_POSTS = 40  # posts behind their stances, read by id
 # Posts a whole-record question's words find, read first though no issue it picked holds them (John, 11 November
 # 2026: "Abortion should be legal." posted without an issue was never read, and Ask said nothing had been said).
-RECORD_FOUND_POSTS = 5
+RECORD_FOUND_POSTS = 10
+# How far down the post search a whole-record question reads before choosing those (John, 9 December 2026,
+# "Organization": a statement holding every word asked was found below posts that repeat a few of them, and was
+# never read). The posts holding the most of the question's words come first, in the search's order among equals.
+RECORD_SEARCHED_POSTS = 60
 EVIDENCE_PIECES = 30  # pieces of evidence in one digest (part 1 is never cut, so it is capped)
 SOLUTION_POSTS = 3  # posts a point about a solution borrows when it cites none (guard)
 SNIPPET = 200
@@ -555,7 +559,9 @@ def record_digest(question: str, *, cap: int = DIGEST_CHARS, today: date | None 
     post_rows: list[dict[str, Any]] = []
     structure: dict[str, list[dict[str, Any]]] = {}
     if query is not None:
-        post_rows = graph_search.search_posts(query)
+        words = search.question_words(_DOCUMENT_NAME.sub(" ", question)) or search.question_words(question)
+        post_rows = sorted(graph_search.search_posts(query, RECORD_SEARCHED_POSTS),
+                           key=lambda row: -search.words_held(row["text"], words))
         structure = graph.post_structure([post["id"] for post in post_rows])
         keys = pick_issues(graph_search.search_names(query), post_rows, structure)
     found = list(keys)

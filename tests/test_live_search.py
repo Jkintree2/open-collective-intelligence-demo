@@ -54,4 +54,4 @@ def test_awkward_searches_never_fail(live_graph, typed):
     query = search.lucene_query(typed)
     if query is not None:
         assert isinstance(_read(graph_search.SEARCH_NAMES, query=query), list)
-        assert isinstance(_read(graph_search.SEARCH_POSTS, query=query), list)
+        assert isinstance(_read(graph_search.SEARCH_POSTS, query=query, limit=20), list)
