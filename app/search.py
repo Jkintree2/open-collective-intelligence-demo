@@ -79,20 +79,36 @@ def question_query(text: str) -> str | None:
     is dropped (a question ends in "?"); what remains is escaped as in lucene_query, so nothing typed
     can change what the query means. At most MAX_WORDS terms; None when no word is left."""
     terms: list[str] = []
+    for word, stem in question_words(text):
+        escaped = _SPECIAL.sub(r"\\\1", word)
+        also = f" {_SPECIAL.sub(r'\\\1', stem)}*" if stem != word else ""
+        terms.append(f"({escaped} {escaped}*{also})")
+    return " ".join(terms) or None
+
+
+def question_words(text: str) -> list[tuple[str, str]]:
+    """The words question_query searches for, each with its stem: at most MAX_WORDS, no word twice."""
+    words: list[tuple[str, str]] = []
     for word in text[:QUESTION_CHARS].lower().split():
         word = word.strip(_EDGES)
         # A word of one character ("c" left from "c++") would match every word that starts with it.
         if len(word) < 2 or not _WORDY.search(word) or word.replace("'", "").replace("’", "") in STOP_WORDS:
             continue
-        escaped = _SPECIAL.sub(r"\\\1", word)
-        stem = _stem(word)
-        also = f" {_SPECIAL.sub(r'\\\1', stem)}*" if stem != word else ""
-        term = f"({escaped} {escaped}*{also})"
-        if term not in terms:
-            terms.append(term)
-        if len(terms) == MAX_WORDS:
+        if (word, _stem(word)) not in words:
+            words.append((word, _stem(word)))
+        if len(words) == MAX_WORDS:
             break
-    return " ".join(terms) or None
+    return words
+
+
+_TOKEN = re.compile(r"\w+")
+
+
+def words_held(text: str, words: list[tuple[str, str]]) -> int:
+    """How many of a question's words a text holds, counted as question_query finds them: a word of the text
+    that starts with the word asked or with its stem. Repeating a word adds nothing (John, 9 December 2026)."""
+    tokens = set(_TOKEN.findall(text.lower()))
+    return sum(1 for word, stem in words if any(token.startswith((word, stem)) for token in tokens))
 
 
 def issue_href(key: str) -> str:

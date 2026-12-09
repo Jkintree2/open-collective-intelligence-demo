@@ -114,3 +114,12 @@ def test_search_works_behind_the_passphrase_too(searching, monkeypatch):
     passphrase_only(searching, monkeypatch)
     monkeypatch.setattr("app.graph_search.search_posts", lambda query: [])
     assert '<a href="/issues/housing%20costs">Housing costs</a>' in searching.client.get("/issues?q=housing").text
+
+
+def test_words_held_counts_the_words_of_a_question_a_text_holds():
+    words = search.question_words("Are there any organizations working for world government?")
+    assert [word for word, _ in words] == ["organizations", "working", "world", "government"]
+    assert search.words_held("IDGR is an organization that is working for world government.", words) == 4
+    assert search.words_held("World government, world court, WORLD law.", words) == 2
+    assert search.words_held("Governments work. Organizing worldwide.", words) == 4  # as the search matches: by its start
+    assert search.words_held("", words) == 0 and search.words_held("anything", []) == 0
