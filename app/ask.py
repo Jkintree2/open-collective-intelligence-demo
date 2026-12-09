@@ -271,17 +271,21 @@ def _source_line(row: dict[str, Any], today: date | None) -> str | None:
 
 
 def _ordered_posts(solutions: list[dict[str, Any]], posts: list[tuple[dict[str, Any], str]],
-                   lead: Iterable[str] = ()) -> list[tuple[dict[str, Any], str]]:
-    """The posts in `lead` (what a whole-record question found), then the rest; in each, posts that took a stance
-    first, then the others, each part newest first, no repeats."""
+                   lead: Iterable[str] = (), ahead: Iterable[str] = ()) -> list[tuple[dict[str, Any], str]]:
+    """The posts in `ahead`, in its order (those holding every word of a whole-record question; John, 9 December
+    2026: one was cut by the cap behind the posts that took a stance); then the posts in `lead` (what the question
+    found), then the rest; in each of these two, posts that took a stance first, then the others, each part newest
+    first, no repeats."""
     took = {pid for solution in solutions for stance in solution["stances"] for pid in stance["post_ids"]}
     lead = set(lead)
+    rank = {pid: n for n, pid in enumerate(dict.fromkeys(ahead))}
     seen: dict[str, tuple[dict[str, Any], str]] = {}
     for post, home in posts:
         seen.setdefault(post["id"], (post, home))
     newest = sorted(seen.values(), key=lambda pair: pair[0].get("created_at") or datetime.min, reverse=True)
     # sorted is stable, so each part stays newest first.
-    return sorted(newest, key=lambda pair: (pair[0]["id"] not in lead, pair[0]["id"] not in took))
+    return sorted(newest, key=lambda pair: (rank.get(pair[0]["id"], len(rank)), pair[0]["id"] not in lead,
+                                            pair[0]["id"] not in took))
 
 
 def _home(row: dict[str, Any], asked: list[str]) -> dict[str, Any] | None:
@@ -294,7 +298,7 @@ def _home(row: dict[str, Any], asked: list[str]) -> dict[str, Any] | None:
 def build(scope: str, issues: list[dict[str, Any]], solutions: list[dict[str, Any]],
           evidence_rows: list[dict[str, Any]], posts: list[tuple[dict[str, Any], str]], *,
           cap: int = DIGEST_CHARS, today: date | None = None, asked_about: str | None = None,
-          lead: Iterable[str] = ()) -> Digest:
+          lead: Iterable[str] = (), ahead: Iterable[str] = ()) -> Digest:
     """The digest from rows already read. `scope` is the issue's name, or None for the whole record;
     `issues` are {key, name, parent, sub_issues, people, claims}; `solutions` Q40 and Q42 rows (repeats
     dropped by key); `evidence_rows` Q41 rows; `posts` (Q6 row, the issue key it was read under).
@@ -312,7 +316,7 @@ def build(scope: str, issues: list[dict[str, Any]], solutions: list[dict[str, An
                 e_ids[key] = f"E{len(e_ids) + 1}"
     evidence_rows = [row for row in evidence_rows if row["key"] in e_ids
                      and (row["target_kind"] != "evidence" or row["target_key"] in e_ids)]
-    ordered = _ordered_posts(solutions, posts, lead)
+    ordered = _ordered_posts(solutions, posts, lead, ahead)
     p_ids = {post["id"]: f"P{n}" for n, (post, _) in enumerate(ordered, 1)}
     home = issues[0]["key"] if scope and issues else None
 
@@ -557,6 +561,7 @@ def record_digest(question: str, *, cap: int = DIGEST_CHARS, today: date | None 
     query = issue_query(question)
     keys: list[str] = []
     post_rows: list[dict[str, Any]] = []
+    words: list[tuple[str, str]] = []
     structure: dict[str, list[dict[str, Any]]] = {}
     if query is not None:
         words = search.question_words(_DOCUMENT_NAME.sub(" ", question)) or search.question_words(question)
@@ -603,7 +608,10 @@ def record_digest(question: str, *, cap: int = DIGEST_CHARS, today: date | None 
     lead = [post["id"] for post, key in posts if key in found]
     posts += _found_posts(post_rows[:RECORD_FOUND_POSTS], {post["id"] for post, _ in posts}, structure, asked)
     lead += [row["id"] for row in post_rows[:RECORD_FOUND_POSTS]]
-    return build(None, issues, solutions + top, evidence, posts, cap=cap, today=today, lead=lead)
+    # A post holding every word asked is read first of all, so the cap never cuts it. One word alone says too little.
+    every = [row["id"] for row in post_rows
+             if len(words) >= 2 and search.words_held(row["text"], words) == len(words)][:RECORD_FOUND_POSTS]
+    return build(None, issues, solutions + top, evidence, posts, cap=cap, today=today, lead=lead, ahead=every)
 
 
 def _found_posts(rows: list[dict[str, Any]], read: set[str], structure: dict[str, list[dict[str, Any]]],

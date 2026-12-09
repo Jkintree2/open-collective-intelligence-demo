@@ -462,3 +462,29 @@ def test_a_digest_knows_the_posts_behind_each_solution():
     built, _ = digest_of("Climate", [ISSUE], sols, [], posts)
     ids = {source.post_id: sid for sid, source in built.sources.items() if source.kind == "post"}
     assert built.solution_posts == {"S1": [ids["p1"], ids["s1"], ids["s2"]]}
+
+
+def test_a_post_holding_every_word_asked_is_never_cut_by_the_cap(monkeypatch):
+    """John, 9 December 2026: on the live database his statement was under the issue the question found, and the
+    answer still left it out ("more posts on this than one answer can read"): posts that took a stance came first."""
+    named = dict(post("idgr", 11, "IDGR is an organization that is working for world government. idgr.org"),
+                 edited_at=None)
+    stances = [dict(post(f"abortion rights-s{n}", 10, "World government, a long reason. " * 110), edited_at=None)
+               for n in range(12)]
+    abortion_record(monkeypatch, [named])
+    monkeypatch.setattr(ask.graph_ask, "issue_stances", lambda key: [dict(
+        solution("world plan", [("approve", 9, [row["id"] for row in stances])], 12),
+        issues=[{"key": "abortion rights", "name": "Abortion rights"}])] if key == "abortion rights" else [])
+    monkeypatch.setattr(ask.graph_ask, "top_solutions", lambda limit: [])
+    monkeypatch.setattr(ask.graph, "issue_posts", lambda key, limit=200: stances + [named] if key == "abortion rights" else [],
+                        raising=False)
+    built = ask.record_digest("Are there any organizations working for world government?")
+    read = [source.post_id for source in built.sources.values() if source.kind == "post"]
+    assert built.posts_left_out > 0 and read[0] == "idgr"
+
+
+def test_posts_put_ahead_come_before_lead_and_stance_posts():
+    sols = [solution("tax", [("approve", 5, ["s1"])], 1)]
+    posts = [(post(pid, day), "climate") for pid, day in (("s1", 9), ("plain", 8), ("every", 2))]
+    order = [p["id"] for p, _ in ask._ordered_posts(sols, posts, lead=["s1", "plain", "every"], ahead=["every"])]
+    assert order == ["every", "s1", "plain"]
