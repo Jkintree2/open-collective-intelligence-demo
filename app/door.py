@@ -7,8 +7,12 @@ from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import quote, unquote, urlsplit
 
-from app import ask, graph, graph_search, search
+from app import ask, auth, graph, graph_search, search
 from app.auth import DailyLimit, KeyedLimit
+from app.extract import CardPayload, ResolvedPayload, resolve_payload
+from app.members import posting_identity
+from app.pages import TOO_LONG, WAIT_BEFORE_POSTING
+from app.text import TEXT_MAX
 
 SERVER_INSTRUCTIONS = ("Open Collective Intelligence is a shared database of issues, solutions and evidence that "
                        "people have written. Use search_records before answering a question about it, and give "
@@ -187,6 +191,109 @@ TOOLS.append({
                     "properties": {"link": {"type": "string", "description": "A link search_records returned."}},
                     "required": ["link"]}})
 _RUN["open_item"] = open_item
+
+
+# post_statement: a statement in the member's name, through the same write the website's form uses, marked
+# source "door". It can be edited and deleted on the website like any other. No evidence check, no place and
+# no follow-up questions: those belong to the website's form.
+READ_ONLY = "This key can only read. Let it post from My account on the website."
+NO_TEXT = "Please give the statement as text."
+BAD_FORM = "Please give the issue as text, and the solutions and the evidence as lists of text."
+BAD_ANONYMOUS = "Please give anonymous as true or false."
+CHECK_FORM = "Please check the form: "
+ADDED = "Added to the database. "
+FORM_ROWS, FORM_ROW_CHARS = 10, 300
+posts_per_key = KeyedLimit(20, 86400)
+
+
+def _names(value) -> list[str] | None:
+    """A list of short texts from a tool argument, blanks dropped; None when it is anything else."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > FORM_ROWS:
+        return None
+    if any(not isinstance(item, str) or len(item) > FORM_ROW_CHARS for item in value):
+        return None
+    return [item.strip() for item in value if item.strip()]
+
+
+def _form(arguments: dict) -> CardPayload:
+    """The form a tool call's issue, solutions and evidence make; raises Refused for the wrong shapes."""
+    issue = arguments.get("issue")
+    solutions, evidence = _names(arguments.get("solutions")), _names(arguments.get("evidence"))
+    if (issue is not None and not isinstance(issue, str)) or solutions is None or evidence is None:
+        raise Refused(BAD_FORM)
+    issue = (issue or "").strip()[:FORM_ROW_CHARS]
+    return CardPayload.model_validate({
+        "issues": [{"name": issue}] if issue else [],
+        "solutions": [{"name": name, "for_issue": issue or None, "stance": "none"} for name in solutions],
+        # An item that is a link is kept as the link; the form names it from its address.
+        "evidence": [{"url": item, "about": issue or None, "stance": "supports"}
+                     if item.lower().startswith(("http://", "https://"))
+                     else {"name": item, "about": issue or None, "stance": "supports"} for item in evidence]})
+
+
+def _added_link(resolved: ResolvedPayload, site_url: str) -> str:
+    if resolved.issues:
+        return link(site_url, "Issue", resolved.issues[0]["key"])
+    if resolved.solutions:
+        return link(site_url, "Issue", resolved.solutions[0]["for_issue_key"])
+    return site_url.rstrip("/") + "/"
+
+
+def post_statement(member: DoorMember, arguments: dict, *, site_url: str, request_id: str | None) -> str:
+    if not member.write:
+        raise Refused(READ_ONLY)
+    text = arguments.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise Refused(NO_TEXT)
+    if len(text) > TEXT_MAX:
+        raise Refused(TOO_LONG)
+    anonymous = arguments.get("anonymous", False)
+    if anonymous is None:
+        anonymous = False
+    if not isinstance(anonymous, bool):  # never guessed: a wrong guess would put a name on a statement
+        raise Refused(BAD_ANONYMOUS)
+    form = _form(arguments)
+    resolved = ResolvedPayload()
+    if form.issues or form.solutions or form.evidence:
+        resolved = resolve_payload(form, graph.candidates())
+        if resolved.dropped:
+            raise Refused(CHECK_FORM + "; ".join(resolved.dropped) + ".")
+    person_key, name, anonymous, shown = posting_identity(member, anonymous)
+    if not posts_per_key.take(member.key):
+        raise Refused(LIMIT_REACHED)
+    if not site_daily.take(_EveryMinute):
+        posts_per_key.give_back(member.key)
+        raise Refused(LIMIT_REACHED)
+    if not auth.post_spacing.take(person_key):  # the same twenty seconds the website keeps between posts
+        posts_per_key.give_back(member.key)
+        raise Refused(WAIT_BEFORE_POSTING)
+    try:
+        graph.merge_post(person_key, name, anonymous, shown, text.strip(), resolved, source="door",
+                         request_id=request_id, one_stance=True,  # a door post is always an account's (D7)
+                         checks=None, place=None)
+    except Exception:
+        # Nothing was saved, so neither turn is taken.
+        auth.post_spacing.give_back(person_key)
+        posts_per_key.give_back(member.key)
+        raise
+    return ADDED + _added_link(resolved, site_url)
+
+
+TOOLS.append({
+    "name": "post_statement",
+    "description": "Post a statement to the database, with the issue, solutions and evidence it names. "
+                   "Only the text is required.",
+    "inputSchema": {"type": "object", "properties": {
+        "text": {"type": "string", "description": "The statement, as the person wrote it."},
+        "issue": {"type": "string", "description": "The issue it is about, as a short name."},
+        "solutions": {"type": "array", "items": {"type": "string"}, "description": "Solutions it proposes."},
+        "evidence": {"type": "array", "items": {"type": "string"},
+                     "description": "Evidence it gives: a link, or a short description."},
+        "anonymous": {"type": "boolean", "description": "True to post without the person's name."}},
+        "required": ["text"]}})
+_RUN["post_statement"] = post_statement
 
 
 def call(member: DoorMember, name: str, arguments: dict, *, site_url: str, request_id: str | None) -> str:

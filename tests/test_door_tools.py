@@ -230,3 +230,123 @@ def test_an_open_counts_as_a_read(stub_digests, stub_search):
 def test_open_item_is_defined_with_one_required_link():
     tool = next(t for t in door.TOOLS if t["name"] == "open_item")
     assert tool["inputSchema"]["required"] == ["link"] and list(tool["inputSchema"]["properties"]) == ["link"]
+
+
+# post_statement: a statement as written, or with the form its issue, solutions and evidence make.
+from app.auth import PostSpacing  # noqa: E402
+from app.extract import Candidates  # noqa: E402
+from app.text import TEXT_MAX  # noqa: E402
+
+WRITER = door.DoorMember("acct:ada", "Ada Tester", True)
+
+
+@pytest.fixture
+def stub_write(monkeypatch):
+    stub = SimpleNamespace(writes=[], fail=False)
+
+    def merge_post(*args, **kwargs):
+        if stub.fail:
+            raise RuntimeError("the database said no")
+        stub.writes.append((args, kwargs))
+        return "post-id"
+
+    monkeypatch.setattr("app.graph.merge_post", merge_post)
+    monkeypatch.setattr("app.graph.candidates", Candidates.empty)
+    monkeypatch.setattr("app.auth.post_spacing", PostSpacing())
+    monkeypatch.setattr(door, "posts_per_key", KeyedLimit(20, 86400))
+    return stub
+
+
+def post(arguments, member=WRITER):
+    return door.call(member, "post_statement", arguments, site_url=SITE, request_id="r1")
+
+
+def test_a_key_that_can_only_read_cannot_post(stub_write):
+    with pytest.raises(door.Refused, match="This key can only read. Let it post from My account on the website."):
+        post({"text": "Rents doubled."}, member=MEMBER)
+    assert stub_write.writes == []
+
+
+def test_a_statement_with_a_form_is_resolved_and_written_as_a_door_post(stub_write):
+    out = post({"text": " Rents doubled. ", "issue": "Affordable housing",
+                "solutions": ["Build more social housing"], "evidence": ["https://example.org/rents", "My own rent"]})
+    (args, kwargs), = stub_write.writes
+    assert kwargs["source"] == "door" and kwargs["checks"] is None and kwargs["place"] is None
+    assert kwargs["one_stance"] is True and kwargs["request_id"] == "r1"
+    assert args[:5] == (WRITER.key, "Ada Tester", False, "Ada Tester", "Rents doubled.")
+    resolved = args[5]
+    assert [row["name"] for row in resolved.issues] == ["Affordable housing"]
+    assert [(row["name"], row["for_issue_key"], row["stance"]) for row in resolved.solutions] == [
+        ("Build more social housing", "affordable housing", "none")]
+    assert [(row["url"], row["stance"], row["target_key"]) for row in resolved.evidence] == [
+        ("https://example.org/rents", "supports", "affordable housing"), (None, "supports", "affordable housing")]
+    assert out == "Added to the database. https://record.example/issues/affordable%20housing"
+
+
+def test_a_statement_with_no_form_is_saved_as_written(stub_write):
+    out = post({"text": "Rents doubled."})
+    (args, kwargs), = stub_write.writes
+    assert args[4] == "Rents doubled." and args[5].is_empty and kwargs["source"] == "door"
+    assert out == "Added to the database. https://record.example/"
+
+
+@pytest.mark.parametrize("blank", [{"issue": "", "solutions": [], "evidence": []}, {"issue": None}, {"issue": "  "}])
+def test_an_empty_form_is_the_same_as_none(stub_write, blank):
+    post({"text": "Rents doubled.", **blank})
+    assert stub_write.writes[0][0][5].is_empty
+
+
+def test_anonymous_hides_the_name_and_keeps_the_account(stub_write):
+    post({"text": "Rents doubled.", "anonymous": True})
+    args = stub_write.writes[0][0]
+    assert args[:4] == (WRITER.key, None, True, None)
+
+
+@pytest.mark.parametrize("arguments", [{}, {"text": ""}, {"text": "   "}, {"text": 5}, {"text": "x" * (TEXT_MAX + 1)},
+                                       {"text": "ok", "solutions": "not a list"},
+                                       {"text": "ok", "evidence": [{"a": 1}]},
+                                       {"text": "ok", "issue": ["a list"]},
+                                       {"text": "ok", "anonymous": "yes"},
+                                       {"text": "ok", "issue": "Housing", "solutions": ["s"] * 40}])
+def test_a_malformed_post_gets_a_plain_sentence_and_writes_nothing(stub_write, arguments):
+    with pytest.raises(door.Refused) as refused:
+        post(arguments)
+    assert str(refused.value).startswith(("Please", "That is longer than"))
+    assert stub_write.writes == [] and door.posts_per_key.uses == {}
+
+
+@pytest.mark.parametrize("arguments, named", [({"text": "ok", "solutions": ["Build homes"]}, "Build homes"),
+                                              ({"text": "ok", "evidence": ["A study"]}, "A study"),
+                                              ({"text": "ok", "issue": "!!!"}, "!!!")])
+def test_a_row_the_form_cannot_keep_is_named_and_nothing_is_saved(stub_write, arguments, named):
+    with pytest.raises(door.Refused, match="Please check the form: ") as refused:
+        post(arguments)
+    assert named in str(refused.value) and stub_write.writes == [] and door.posts_per_key.uses == {}
+
+
+def test_the_21st_post_of_a_day_is_refused(stub_write, monkeypatch):
+    monkeypatch.setattr("app.auth.post_spacing", PostSpacing(seconds=0))
+    for _ in range(20):
+        post({"text": "Rents doubled."})
+    with pytest.raises(door.Refused, match="today's limit"):
+        post({"text": "Rents doubled."})
+    assert len(stub_write.writes) == 20
+
+
+def test_a_second_post_inside_20_seconds_is_refused_and_a_failed_write_gives_its_turn_back(stub_write):
+    stub_write.fail = True
+    with pytest.raises(RuntimeError):
+        post({"text": "Rents doubled."})
+    assert door.posts_per_key.uses == {}
+    stub_write.fail = False
+    post({"text": "Rents doubled."})  # the failed write took no turn
+    with pytest.raises(door.Refused, match="Please wait a moment before posting again."):
+        post({"text": "Rents doubled again."})
+    assert len(stub_write.writes) == 1 and len(door.posts_per_key.uses["acct:ada"]) == 1
+
+
+def test_post_statement_is_defined_and_only_its_text_is_required():
+    tool = next(t for t in door.TOOLS if t["name"] == "post_statement")
+    assert tool["inputSchema"]["required"] == ["text"]
+    assert list(tool["inputSchema"]["properties"]) == ["text", "issue", "solutions", "evidence", "anonymous"]
+    assert [t["name"] for t in door.TOOLS] == ["search_records", "open_item", "post_statement"]

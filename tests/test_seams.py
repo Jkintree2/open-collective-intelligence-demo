@@ -89,3 +89,31 @@ def test_css_keeps_one_anchor_per_parallel_sub_plan():
                "/* Phase 1: search and tidying (sub-plan E) */"]
     positions = [css.index(anchor) for anchor in anchors]
     assert positions == sorted(positions)
+
+
+def test_a_door_post_writes_its_edges_through_write_payload(monkeypatch):
+    """v0.4: the door has no second way of writing. Its post goes through merge_post and write_payload, as an
+    account's post does (one stance), with no evidence check."""
+    from app import door, graph_posts
+    from app.auth import PostSpacing
+    seen = []
+    monkeypatch.setattr(graph_posts, "write_payload",
+                        lambda tx, payload, common, **switches: seen.append((payload, common, switches)))
+
+    class Transaction:
+        def run(self, query, **parameters):
+            pass
+
+    class Session:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def execute_write(self, work): work(Transaction())
+
+    monkeypatch.setattr(graph, "driver", lambda: type("D", (), {"session": lambda self, **kw: Session()})())
+    monkeypatch.setattr(graph, "candidates", Candidates.empty)
+    monkeypatch.setattr("app.auth.post_spacing", PostSpacing())
+    door.call(door.DoorMember("acct:ada", "Ada Tester", True), "post_statement",
+              {"text": "Flooding matters", "issue": "Flooding"}, site_url="https://record.example", request_id=None)
+    assert len(seen) == 1 and seen[0][1]["person_key"] == "acct:ada"
+    assert [row["name"] for row in seen[0][0].issues] == ["Flooding"]
+    assert seen[0][2] == {"one_stance": True, "checks": None}

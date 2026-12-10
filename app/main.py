@@ -39,7 +39,7 @@ from app.auth import (
     post_spacing,
 )
 from app.config import HOME_SENTENCE, get_settings
-from app.pages import loggable_path, write_notice
+from app.pages import TOO_LONG, WAIT_BEFORE_POSTING, loggable_path, write_notice
 from app.members import (
     RELOAD_AND_RETRY,
     SIGN_IN_AGAIN,
@@ -107,12 +107,10 @@ YEAR_SECONDS = 365 * 86400
 
 # Client facing copy, word for word from docs/planning/04_interface.md.
 WRONG_PASSPHRASE = "That passphrase did not match. Check the message from John and try again."
-TOO_LONG = "That is longer than this demo can read at once. Please shorten it to a few paragraphs."
 NOT_ANSWERING = "The language model is not answering right now. You can fill in the form by hand, or try again in a minute."
 NOT_FOUND = "We could not find an issue, a claim, evidence or a solution in that. If you meant to make one, fill in the form below, or change the text and read it again."
 ENGLISH_ONLY = "This demo reads English only for now."
 READING_LIMIT = "Too many requests. Please wait a minute or fill in the form by hand."
-WAIT_BEFORE_POSTING = "Please wait a moment before posting again."
 PLACE_NEEDS_COUNTRY = "Please choose the country for this town or area."
 
 log = logging.getLogger("oci")
