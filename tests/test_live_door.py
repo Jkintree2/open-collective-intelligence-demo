@@ -128,3 +128,22 @@ def test_what_was_posted_is_found_and_opened_and_an_anonymous_writer_stays_unnam
     assert "landlord" in opened and opened.count("Ada Tester") == opened.count("doubled")
     with pytest.raises(door.Refused, match="Nothing in the database is at that link."):
         call(writer, "open_item", link="/issues/no%20such%20issue")
+
+
+def test_a_search_setting_gets_the_proposed_solution_first_and_no_name_for_an_anonymous_writer(live_graph, writer):
+    """GET /mcp/search's results, against a real database: the same finds, the solution first."""
+    from app import door_search
+    call(writer, "post_statement", text="The council should build homes itself.", issue="Affordable housing",
+         solutions=["Build more social housing"])
+    call(writer, "post_statement", text="My landlord raised the rents twice.", issue="Affordable housing",
+         anonymous=True)
+    live_graph.driver().execute_query("CALL db.awaitIndexes(60)", database_=live_graph.database())
+    found = door_search.results(writer, "affordable housing rents", site_url=SITE, site_name="Test site")
+    assert found[0]["title"] == "Solution proposed in the database for Affordable housing: Build more social housing"
+    assert found[0]["content"].startswith("People using Test site proposed this solution: Build more social housing.")
+    assert found[0]["url"] == "https://record.example/solutions/build%20more%20social%20housing"
+    assert "The council should build homes itself." in found[0]["content"]
+    assert 1 < len(found) <= 5 and all(row["url"].startswith(SITE + "/") for row in found)
+    landlord = next(row for row in found if "landlord" in row["content"])
+    assert landlord["title"].startswith("Statement by Anonymous, ") and "Ada" not in landlord["title"]
+    assert door_search.results(writer, "unicorns and dragons", site_url=SITE, site_name="Test site") == []

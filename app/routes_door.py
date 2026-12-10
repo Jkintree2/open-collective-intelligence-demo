@@ -1,4 +1,5 @@
-"""The door for phone apps (v0.4): the "Phone app key" section's three posts on My account, and POST /mcp.
+"""The door for phone apps (v0.4): the "Phone app key" section's three posts on My account, POST /mcp, and
+GET /mcp/search.
 
 All of it sits behind DOOR_ENABLED: unset, every address here answers not found and My account is as it was.
 A key is drawn once, on the page its own POST returns: never in an address, a redirect, a cookie or a log.
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
-from app import config, door, door_keys, graph_door
+from app import config, door, door_keys, door_search, graph_door
 from app.members import Member, require_member, require_same_origin
 
 log = logging.getLogger("oci")
@@ -174,3 +175,40 @@ async def mcp(request: Request) -> Response:
         return _json(_error(None, PARSE_ERROR, "The body is not JSON."), 400)
     member = door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"]))
     return await run_in_threadpool(_answer_all, body, member, request)
+
+
+# GET /mcp/search: the door's finds for a phone app's own search setting, in the shape such a setting reads
+# from a SearXNG instance: ?q=the question, answered with {"results": [{"title", "content", "url"}]}. The same
+# key opens it, and a search is one read. The app puts the question in the address, so the log never holds
+# the query string (the request log keeps the path only) and nothing here logs it.
+def _found(query: str, results: list, status_code: int = 200) -> Response:
+    return Response(json.dumps({"query": query, "results": results}), status_code=status_code,
+                    media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/mcp/search", dependencies=[Depends(door_on)])
+def mcp_search(request: Request, q: str = "") -> Response:
+    if not _origin_ok(request):
+        return Response(status_code=403)
+    key = door_keys.bearer(request.headers.get("authorization"))
+    row = graph_door.member_by_key(door_keys.key_hash(key)) if key else None
+    if row is None:
+        return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    question = q[:door_search.QUESTION_CHARS]
+    member = door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"]))
+    request_id = getattr(request.state, "request_id", None)
+    started, status_code, results = time.perf_counter(), 200, []
+    try:
+        settings = config.get_settings()
+        results = door_search.results(member, question, site_url=settings.site_url or "",
+                                      site_name=settings.site_name)
+    except door.Refused:
+        status_code = 429
+    except Exception as exc:  # a search that breaks tells the app nothing, and is never a 500
+        log.error(json.dumps({"event": "door_error", "request_id": request_id, "tool": "search",
+                              "error": type(exc).__name__}))
+        status_code = 503
+    log.info(json.dumps({"event": "door", "request_id": request_id, "tool": "search",
+                         "refused": status_code != 200, "results": len(results),
+                         "ms": round((time.perf_counter() - started) * 1000)}))
+    return _found(question, results, status_code)

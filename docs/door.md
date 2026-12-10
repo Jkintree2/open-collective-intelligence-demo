@@ -1,6 +1,6 @@
 # The door for phone apps
 
-This page is for a developer who wants to connect an app, or a small language model running on a phone or a computer, to the site. It describes one address, one key and three tools. It was added in v0.4 (December 2026).
+This page is for a developer who wants to connect an app, or a small language model running on a phone or a computer, to the site. It describes one address, one key and three tools, and a second address for apps that search. It was added in v0.4 (December 2026).
 
 ## What it is
 
@@ -75,6 +75,23 @@ With `issue`, `solutions` or `evidence`, the statement is saved with that form, 
 
 The answer is "Added to the database." with a link. The statement appears on the site like any other, and its writer can edit or delete it there.
 
+## The search address
+
+Some phone apps give their language model what the app's own search setting returns, and show what a tool returns only to the person. Hanami was one, in December 2026. For those apps the door's finds are also at a second address, in the shape such a setting reads from a SearXNG instance:
+
+```
+GET https://<the site>/mcp/search?q=<the question>
+Authorization: Bearer <the key>
+```
+
+The answer is `{"query": ..., "results": [...]}` with at most five results, each with a `title`, a `content` of up to 500 characters and a `url` on this site. Any other parameter, `format=json` included, is ignored. It only reads: posting stays with `post_statement`.
+
+The results are in a fixed order, and the order matters. Each solution proposed for the issue found comes first, with how many approve and oppose it and the statement that proposed it. Then the issue itself, then statements about it. A small language model given the issue first searched again and again and wrote nothing. Given the solutions first, each worded as a full sentence that names the site and the solution, it wrote its answer after one search. The words count as much as the order: the same order with shorter titles left four answers in ten empty. Change them only with a real model to hand.
+
+When nothing matches, the list is empty. A result that said so in words was tried, and the model searched on until its app cut it off and showed nothing. With an empty list it most often says it found nothing, sometimes answers from what it knows itself, and sometimes still shows nothing.
+
+A search counts as one read for the key. Over a limit the address answers 429, with no key 401, and when something breaks 503, each with an empty list where there is a body. The question is in the address, so the site logs the path only and never the question.
+
 ## Limits
 
 * Each key: 200 finds and opens a day, taken together, and 20 posts a day.
@@ -101,4 +118,4 @@ curl -s https://<the site>/mcp \
 
 ## For whoever changes it
 
-The protocol is written by hand in `app/routes_door.py`, with no added library. The tools are plain functions in `app/door.py`. Keys are in `app/door_keys.py` and `app/graph_door.py`. The tests are `tests/test_door_*.py` and `tests/test_live_door.py`. A phone app may show only a few tools and a small budget for their definitions, so a test keeps the three definitions together under 4,096 bytes.
+The protocol is written by hand in `app/routes_door.py`, with no added library. The tools are plain functions in `app/door.py`. Keys are in `app/door_keys.py` and `app/graph_door.py`. The search address's results are made in `app/door_search.py`. The tests are `tests/test_door_*.py` and `tests/test_live_door.py`. A phone app may show only a few tools and a small budget for their definitions, so a test keeps the three definitions together under 4,096 bytes.

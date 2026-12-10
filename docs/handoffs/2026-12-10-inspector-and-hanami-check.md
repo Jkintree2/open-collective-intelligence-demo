@@ -65,6 +65,20 @@ To try it without touching the site, a small script outside the repository answe
 
 So Part 3's Ask looks reachable in Hanami as John has it, through one more read only address on the site that answers in this shape, with posting left on the MCP door. That address is not built and is not in the agreed scope's three actions. How it shapes its results decides whether the model answers at all, so it wants its own tests with a real model. All for the builder to decide. The MCP server was left removed in the emulator's Hanami.
 
+## The search address, built into the door (the same day, on the builder's go)
+
+`GET /mcp/search?q=` is now on the branch, behind `DOOR_ENABLED` like the rest: the same key, read only, one read a search, at most five results. `app/door_search.py` makes the results, `app/routes_door.py` answers the address, `tests/test_door_search.py` and one live test hold it, and `docs/door.md` describes it. All tests pass: 1,828 offline, 198 live, 171 page scripts. The throwaway script is no longer running.
+
+Tried from Hanami in the emulator, with its Search switch set to `http://localhost:8004/mcp/search` and the key as the bearer token:
+
+* **The wording matters as much as the order.** The first build kept the order (solutions first) but used shorter words ("Solution: ...", "A solution proposed for the issue ..."). Four answers in ten came back empty. With the script's own wording ("Solution proposed in the database for ...", "People using <the site's name> proposed this solution: ...") 19 answers in 19 were written, over five questions the database holds something on. The tests now hold the words as well as the order.
+* **When the database holds nothing** the list is empty. Asked about unicorns, the model said three times in three that it found nothing. Asked about football hooligans, it showed nothing twice in two. A result that said "nothing found" in words was tried in two wordings and was worse: one written answer in nine. So this case is not solved.
+* A question that matches only a statement now gets that statement among the five, and "Should cities plant street trees?" was answered from it, citing it.
+* The answers on climate still mix the model's own general knowledge with what the database holds.
+* The site's name in the results comes from `SITE_NAME`.
+
+Not done: Write through Hanami still needs the MCP server set up beside the Search switch, and with both set the model picked the MCP tool for questions. How the two live together is not tried.
+
 ## Where things are
 
 * Pictures of the Hanami screens and the Inspector's saved results are kept beside this repository, not in it.

@@ -107,7 +107,7 @@ def test_the_door_is_described():
             assert f"`{argument}`" in page, (tool["name"], argument)
     for words in ("/mcp", "Authorization: Bearer", "My account", "Withdraw the key", "200", "20", "2,000",
                   "2025-03-26", "2025-06-18", "2025-11-25", "Nothing is sent to a language model",
-                  "DOOR_ENABLED", "401", door.LIMIT_REACHED):
+                  "DOOR_ENABLED", "401", door.LIMIT_REACHED, "GET https://<the site>/mcp/search?q=", "429"):
         assert words in page, words
     assert "–" not in page and "—" not in page
     guide = section("docs/operators-guide.md", "Phone app keys")
