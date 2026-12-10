@@ -19,6 +19,7 @@ app/graph_backup.py admin deletion, export and restore transactions; no Cypher
 app/graph_accounts.py account Cypher (Q12 to Q22)
 app/graph_stances.py one stance per person and solution (Q23); the member's own stances for the form (Q58)
 app/graph_own_posts.py own posts: Q24, Q25 and the feed's yes or no flags (Q7)
+app/graph_door.py  v0.4: the key a member's phone app holds, kept as a hash on their Person (Q62 to Q66): member_by_key, set_key, withdraw_key, set_write, key_state; never returns admin
 app/graph_search.py keyword search (Q26, Q27)
 app/graph_tidy.py  move, rename, merge and their change record (Q28 to Q32)
 app/graph_evidence.py Phase 2: statements 5 and 5b with the check and source facts (5b also carries `answers`, issue 29), one post's stored readings (Q35) and statements answering a page (Q35b), and the issue page's source confidence read (Q39)

@@ -35,6 +35,8 @@ CONSTRAINTS = (
     "CREATE CONSTRAINT person_email IF NOT EXISTS FOR (p:Person) REQUIRE p.email IS UNIQUE",
     "CREATE CONSTRAINT person_token IF NOT EXISTS FOR (p:Person) REQUIRE p.token_hash IS UNIQUE",
     "CREATE CONSTRAINT change_id    IF NOT EXISTS FOR (c:Change)   REQUIRE c.id IS UNIQUE",
+    # v0.4: the hash of the key a member's phone app holds (Q62 finds the member by it).
+    "CREATE CONSTRAINT person_door_key IF NOT EXISTS FOR (p:Person) REQUIRE p.door_key_hash IS UNIQUE",
     "CREATE FULLTEXT INDEX record_names IF NOT EXISTS FOR (n:Issue|Solution|Evidence) ON EACH [n.name]",
     "CREATE FULLTEXT INDEX post_text    IF NOT EXISTS FOR (p:Post) ON EACH [p.text]",
 )
