@@ -3,14 +3,20 @@
 All of it sits behind DOOR_ENABLED: unset, every address here answers not found and My account is as it was.
 A key is drawn once, on the page its own POST returns: never in an address, a redirect, a cookie or a log.
 """
+import json
+import logging
+import time
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
-from app import config, door_keys, graph_door
+from app import config, door, door_keys, graph_door
 from app.members import Member, require_member, require_same_origin
 
+log = logging.getLogger("oci")
 router = APIRouter()
 SECTION = "/account#phone-app-key"
 
@@ -43,3 +49,128 @@ def withdraw_key(member: Member = Depends(require_member)) -> Response:
 def set_write(on: str = Form(""), member: Member = Depends(require_member)) -> Response:
     graph_door.set_write(member.key, on == "1")
     return RedirectResponse(SECTION, status_code=303)
+
+
+# POST /mcp: the Model Context Protocol over Streamable HTTP, as stateless JSON. No session id is issued, no
+# event stream is opened and no cookie is read: the key in the Authorization header is the only way in.
+PROTOCOL_VERSIONS = ("2025-03-26", "2025-06-18", "2025-11-25")
+SERVER_INFO = {"name": "open-collective-intelligence", "version": "0.4"}
+BODY_MAX = 64 * 1024
+PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS = -32700, -32600, -32601, -32602
+
+
+def _error(message_id, code: int, text: str) -> dict:
+    return {"jsonrpc": "2.0", "id": message_id, "error": {"code": code, "message": text}}
+
+
+def _result(message_id, result: dict) -> dict:
+    return {"jsonrpc": "2.0", "id": message_id, "result": result}
+
+
+def _json(body, status_code: int = 200) -> Response:
+    return Response(json.dumps(body), status_code=status_code, media_type="application/json")
+
+
+def _origin_ok(request: Request) -> bool:
+    """A browser page on another site may not use the door. An app sends no Origin, or this site's own."""
+    origin = request.headers.get("origin")
+    if origin is None:
+        return True
+    try:
+        host = urlsplit(origin).netloc
+    except ValueError:
+        return False
+    site_url = config.get_settings().site_url
+    return bool(host) and host in (request.url.netloc, urlsplit(site_url or "").netloc)
+
+
+def _tool_call(message_id, params, member: door.DoorMember, request: Request) -> dict:
+    name = params.get("name") if isinstance(params, dict) else None
+    arguments = params.get("arguments", {}) if isinstance(params, dict) else None
+    if not isinstance(name, str) or not isinstance(arguments, dict):
+        return _error(message_id, INVALID_PARAMS, "A tool call needs a name and an object of arguments.")
+    request_id = getattr(request.state, "request_id", None)
+    started, failed = time.perf_counter(), False
+    try:
+        text = door.call(member, name, arguments, site_url=config.get_settings().site_url or "",
+                         request_id=request_id)
+    except door.UnknownTool:
+        return _error(message_id, INVALID_PARAMS, f"Unknown tool: {name[:80]}")
+    except door.Refused as refused:
+        text, failed = str(refused), True
+    except Exception as exc:  # a tool that breaks answers the app in plain words, never with a 500
+        log.error(json.dumps({"event": "door_error", "request_id": request_id, "tool": name,
+                              "error": type(exc).__name__}))
+        text, failed = door.WENT_WRONG, True
+    log.info(json.dumps({"event": "door", "request_id": request_id, "tool": name, "refused": failed,
+                         "chars": len(text), "ms": round((time.perf_counter() - started) * 1000)}))
+    return _result(message_id, {"content": [{"type": "text", "text": text}], "isError": failed})
+
+
+def _answer(message, member: door.DoorMember, request: Request) -> dict | None:
+    """The answer to one JSON-RPC message, or None for one that gets none (a notification, a response)."""
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return _error(None, INVALID_REQUEST, "Not a JSON-RPC 2.0 message.")
+    method = message.get("method")
+    if method is None and "id" in message and ("result" in message or "error" in message):
+        return None  # the app's answer to something; the door asks nothing, so there is nothing to do
+    if not isinstance(method, str):
+        return _error(None, INVALID_REQUEST, "Not a JSON-RPC 2.0 message.")
+    if "id" not in message:
+        return None
+    message_id = message["id"]
+    if isinstance(message_id, bool) or not isinstance(message_id, (str, int)):
+        return _error(None, INVALID_REQUEST, "A request's id is text or a whole number.")
+    params = message.get("params")
+    if method == "initialize":
+        asked = params.get("protocolVersion") if isinstance(params, dict) else None
+        version = asked if isinstance(asked, str) and asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1]
+        return _result(message_id, {"protocolVersion": version, "capabilities": {"tools": {}},
+                                    "serverInfo": SERVER_INFO, "instructions": door.SERVER_INSTRUCTIONS})
+    if method == "ping":
+        return _result(message_id, {})
+    if method == "tools/list":
+        return _result(message_id, {"tools": door.TOOLS})
+    if method == "tools/call":
+        return _tool_call(message_id, params, member, request)
+    return _error(message_id, METHOD_NOT_FOUND, f"Method not found: {method[:80]}")
+
+
+def _answer_all(body, member: door.DoorMember, request: Request) -> Response:
+    if isinstance(body, list):  # several messages at once, which the 2025-03-26 version allows
+        if not body:
+            return _json(_error(None, INVALID_REQUEST, "An empty list of messages."), 400)
+        answers = [answer for answer in (_answer(message, member, request) for message in body) if answer]
+        return _json(answers) if answers else Response(status_code=202)
+    answer = _answer(body, member, request)
+    if answer is None:
+        return Response(status_code=202)
+    invalid = "error" in answer and answer["error"]["code"] == INVALID_REQUEST
+    return _json(answer, 400 if invalid else 200)
+
+
+@router.post("/mcp", dependencies=[Depends(door_on)])
+async def mcp(request: Request) -> Response:
+    if not _origin_ok(request):
+        return _json(_error(None, INVALID_REQUEST, "This address is not for pages on other sites."), 403)
+    key = door_keys.bearer(request.headers.get("authorization"))
+    row = await run_in_threadpool(graph_door.member_by_key, door_keys.key_hash(key)) if key else None
+    if row is None:  # before the body is read: a caller with no working key costs the site nothing more
+        return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    version = request.headers.get("mcp-protocol-version")
+    if version is not None and version not in PROTOCOL_VERSIONS:
+        return _json(_error(None, INVALID_REQUEST, "Unsupported MCP-Protocol-Version."), 400)
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > BODY_MAX:
+        return Response(status_code=413)
+    raw = b""
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > BODY_MAX:
+            return Response(status_code=413)
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        return _json(_error(None, PARSE_ERROR, "The body is not JSON."), 400)
+    member = door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"]))
+    return await run_in_threadpool(_answer_all, body, member, request)
