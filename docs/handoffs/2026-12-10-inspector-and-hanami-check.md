@@ -47,6 +47,21 @@ Hanami is changing fast (four releases on 9 and 10 December 2026), so both may d
 
 **What the emulator could not show.** Speed on a phone, spoken questions, and the OnePlus 11 and Galaxy S26 themselves.
 
+## A second route for Ask: Hanami's Search switch (tried the same day)
+
+Hanami has a second way to reach a site: Settings, "Web search", SearXNG, with an address and an optional bearer token. Read in its source at v0.36.0 and then run: it sends `GET <address>?q=<words>&format=json` with `Authorization: Bearer <token>`, reads `results[]` with `title`, `content` and `url`, keeps the first five, gives them to the model, and lists them under the answer as [1], [2]. Plain `http` is allowed to `localhost`. A search needs no approval, and the model writes its answer from what comes back.
+
+To try it without touching the site, a small script outside the repository answered at `http://localhost:8014/search`. For each search it called the door's own `search_records` and then `open_item` with the key Hanami sent, and returned one result for the issue (its solutions with their counts, and its evidence) and up to four of its statements.
+
+* "Test search" in Hanami connected, with the key.
+* With the door's MCP server also added, the model called the MCP tool `search_records` and stopped at the approval card as before. The search route was only used after the MCP server was removed from Hanami. So the two compete for a question.
+* With only the search route, and results that were one short line each, one run in three gave a written answer, mostly from the model's own knowledge.
+* With the fuller results, three questions in four got an answer written from the database's own statements and solutions, with the issue's link listed under it, in 8 to 14 seconds in the emulator. "Why do some people want a global carbon tax?" was answered from the seed statements both times it was asked. "What does the database say about world government?" named the three solutions under that issue.
+* "What can be done about climate change?" came back with no text three times in four over the day, each time after the model had searched twice with its own keywords. Why is not known. Hanami allows two searches a turn.
+* The model does not send the question as typed. It sends keywords of its own ("global carbon tax supporters arguments").
+
+So Part 3's Ask looks reachable in Hanami as John has it, through one more read only address on the site that answers in this shape, with posting left on the MCP door. That address is not built, is not in the agreed scope's three actions, and the empty answers are not understood. All for the builder to decide. The MCP server was left removed in the emulator's Hanami.
+
 ## Where things are
 
 * Pictures of the Hanami screens and the Inspector's saved results are kept beside this repository, not in it.
@@ -57,7 +72,7 @@ Hanami is changing fast (four releases on 9 and 10 December 2026), so both may d
 ## Still open
 
 * The builder's word on the choices listed in `2026-12-10-v04-door-built.md` ("Choices made while building" and "After the branch review").
-* What Part 3's Ask should be, given point 6 above.
+* What Part 3's Ask should be, given point 6 above and the Search switch route.
 * John's yes on the My account copy and the two sentences an app may read.
 * John's five test statements, for Part 2.
 * Pull request 94 is merged only on the builder's word.
