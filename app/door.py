@@ -3,6 +3,7 @@
 No Cypher and no HTTP: routes_door.py speaks the protocol and hands each tool call to call(). Nothing here
 calls a language model, so nothing a member asks through the door is sent to one.
 """
+import json
 from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import quote, unquote, urlsplit
@@ -181,7 +182,35 @@ def open_item(member: DoorMember, arguments: dict, *, site_url: str, request_id:
     digest = read(item[1], cap=ITEM_CHARS)
     if digest is None:
         raise Refused(NOTHING_THERE)
-    return digest.text[:ITEM_CHARS]
+    return _fitted(digest.text, ITEM_CHARS)
+
+
+def _fitted(text: str, limit: int) -> str:
+    """Ask's digest fits its statements under a size but never cuts its evidence or solutions, so an item with
+    many of them can be longer than the door sends. Entries are then left out from the end of the longest list
+    until it fits, and the answer says how many, so what the app gets is always whole JSON."""
+    if len(text) <= limit:
+        return text
+    try:
+        value = json.loads(text)
+    except ValueError:
+        value = None
+    if not isinstance(value, dict):
+        return text[:limit]
+    left: dict[str, int] = {}
+    value["left_out_to_fit"] = left
+
+    def dumped() -> str:
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+    lists = [name for name in ("posts", "evidence", "solutions") if isinstance(value.get(name), list)]
+    while len(dumped()) > limit:
+        longest = max(lists, key=lambda name: len(json.dumps(value[name])), default=None)
+        if longest is None or not value[longest]:
+            return dumped()[:limit]
+        value[longest].pop()
+        left[longest] = left.get(longest, 0) + 1
+    return dumped()
 
 
 TOOLS.append({
@@ -261,20 +290,24 @@ def post_statement(member: DoorMember, arguments: dict, *, site_url: str, reques
         if resolved.dropped:
             raise Refused(CHECK_FORM + "; ".join(resolved.dropped) + ".")
     person_key, name, anonymous, shown = posting_identity(member, anonymous)
+    # The member's own limits come first, so a key that hammers the door is refused by them and takes nothing
+    # from the day every member shares (branch review, 10 December 2026).
     if not posts_per_key.take(member.key):
-        raise Refused(LIMIT_REACHED)
-    if not site_daily.take(_EveryMinute):
-        posts_per_key.give_back(member.key)
         raise Refused(LIMIT_REACHED)
     if not auth.post_spacing.take(person_key):  # the same twenty seconds the website keeps between posts
         posts_per_key.give_back(member.key)
         raise Refused(WAIT_BEFORE_POSTING)
+    if not site_daily.take(_EveryMinute):
+        auth.post_spacing.give_back(person_key)
+        posts_per_key.give_back(member.key)
+        raise Refused(LIMIT_REACHED)
     try:
         graph.merge_post(person_key, name, anonymous, shown, text.strip(), resolved, source="door",
                          request_id=request_id, one_stance=True,  # a door post is always an account's (D7)
                          checks=None, place=None)
     except Exception:
-        # Nothing was saved, so neither turn is taken.
+        # Nothing was saved, so no turn is taken.
+        site_daily.give_back()
         auth.post_spacing.give_back(person_key)
         posts_per_key.give_back(member.key)
         raise

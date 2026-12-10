@@ -57,7 +57,7 @@ Opens one issue, solution or piece of evidence.
 |---|---|---|
 | `link` | text | Required. A link that `search_records` returned. |
 
-It returns what the site holds on that item as one compact JSON object, at most 4,000 characters, in the shape the site's own Ask reads: `issues`, `solutions` (each with `approved_by` and `opposed_by`), `evidence` (each with its `link` and what it supports or refutes) and `posts` (each with `by`, `date` and `text`; an anonymous one is by "Anonymous"). When more statements exist than fit, it says how many were left out. Only links to this site's own issue, solution and evidence pages are read.
+It returns what the site holds on that item as one compact JSON object, at most 4,000 characters, in the shape the site's own Ask reads: `issues`, `solutions` (each with `approved_by` and `opposed_by`), `evidence` (each with its `link` and what it supports or refutes) and `posts` (each with `by`, `date` and `text`; an anonymous one is by "Anonymous"). When more exists than fits, it says how many were left out (`left_out` for statements, and `left_out_to_fit` for evidence and solutions). Only links to this site's own issue, solution and evidence pages are read.
 
 ### `post_statement`
 

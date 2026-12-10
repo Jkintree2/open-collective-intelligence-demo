@@ -170,7 +170,7 @@ async def mcp(request: Request) -> Response:
             return Response(status_code=413)
     try:
         body = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):  # not JSON, or nested too deep to read
         return _json(_error(None, PARSE_ERROR, "The body is not JSON."), 400)
     member = door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"]))
     return await run_in_threadpool(_answer_all, body, member, request)

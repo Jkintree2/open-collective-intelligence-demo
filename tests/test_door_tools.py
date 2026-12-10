@@ -350,3 +350,52 @@ def test_post_statement_is_defined_and_only_its_text_is_required():
     assert tool["inputSchema"]["required"] == ["text"]
     assert list(tool["inputSchema"]["properties"]) == ["text", "issue", "solutions", "evidence", "anonymous"]
     assert [t["name"] for t in door.TOOLS] == ["search_records", "open_item", "post_statement"]
+
+
+# After the branch review, 10 December 2026.
+def test_a_post_refused_for_coming_too_soon_takes_nothing_from_the_sites_day(stub_write):
+    """One key hammering post_statement must not use up the day for every other member."""
+    post({"text": "Rents doubled."})
+    for _ in range(50):
+        with pytest.raises(door.Refused, match="Please wait a moment"):
+            post({"text": "Again."})
+    assert door.site_daily.used == 1
+
+
+def test_a_post_that_could_not_be_saved_takes_nothing_from_the_sites_day(stub_write):
+    stub_write.fail = True
+    with pytest.raises(RuntimeError):
+        post({"text": "Rents doubled."})
+    assert door.site_daily.used == 0
+
+
+def test_a_post_the_sites_day_refuses_takes_no_turn_from_the_member(stub_write, monkeypatch):
+    monkeypatch.setattr(door, "site_daily", DailyLimit(capacity=0))
+    with pytest.raises(door.Refused, match="today's limit"):
+        post({"text": "Rents doubled."})
+    assert door.posts_per_key.uses == {} and stub_write.writes == []
+    monkeypatch.setattr(door, "site_daily", DailyLimit(capacity=5))
+    post({"text": "Rents doubled."})  # the refusal did not start the twenty seconds
+
+
+def test_an_item_too_big_to_send_whole_is_trimmed_to_valid_json_that_says_what_is_left_out(monkeypatch):
+    big = {"asked_about": "the issue Housing", "issues": [{"name": "Housing"}],
+           "solutions": [{"id": f"S{n}", "name": "Build homes " * 10} for n in range(10)],
+           "evidence": [{"id": f"E{n}", "name": "A long report " * 12, "link": "https://example.org/" + "r" * 60}
+                        for n in range(30)],
+           "posts": []}
+    text = json.dumps(big, separators=(",", ":"))
+    assert len(text) > 4000
+    monkeypatch.setattr("app.ask.issue_digest", lambda key, *, cap: SimpleNamespace(text=text))
+    out = open_item("/issues/housing")
+    shown = json.loads(out)
+    assert len(out) <= 4000 and shown["issues"] == [{"name": "Housing"}]
+    left = shown["left_out_to_fit"]
+    assert left["evidence"] == 30 - len(shown["evidence"]) and left["evidence"] > 0
+    assert len(shown["solutions"]) + left.get("solutions", 0) == 10
+
+
+def test_an_item_that_fits_is_sent_as_it_is(monkeypatch):
+    text = json.dumps({"issues": [{"name": "Housing"}], "posts": []}, separators=(",", ":"))
+    monkeypatch.setattr("app.ask.issue_digest", lambda key, *, cap: SimpleNamespace(text=text))
+    assert open_item("/issues/housing") == text

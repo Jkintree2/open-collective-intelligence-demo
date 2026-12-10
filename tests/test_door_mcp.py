@@ -204,3 +204,8 @@ def test_the_real_door_refuses_a_tool_it_does_not_have():
     with pytest.raises(door.UnknownTool):
         door.call(door.DoorMember("acct:ada", "Ada Tester", False), "no_such_tool", {}, site_url="https://x.example",
                   request_id=None)
+
+
+def test_a_body_nested_too_deep_to_read_is_a_parse_error_and_never_a_500(mcp):
+    answer = mcp.post(None, raw="[" * 30000)
+    assert answer.status_code == 400 and answer.json()["error"]["code"] == -32700
