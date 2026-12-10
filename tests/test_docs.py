@@ -95,3 +95,24 @@ def personal(line: str) -> bool:
 def test_nothing_published_is_personal_to_the_builder_or_commercial():
     hits = [where for where, line in published_lines() if personal(line) or COMMERCIAL.search(line)]
     assert hits == [], "\n".join(hits)
+
+
+def test_the_door_is_described():
+    """v0.4: one page for whoever connects the next app, and a plain part of the guide for John."""
+    from app import door
+    page = (ROOT / "docs/door.md").read_text(encoding="utf-8")
+    for tool in door.TOOLS:
+        assert f"`{tool['name']}`" in page, tool["name"]
+        for argument in tool["inputSchema"]["properties"]:
+            assert f"`{argument}`" in page, (tool["name"], argument)
+    for words in ("/mcp", "Authorization: Bearer", "My account", "Withdraw the key", "200", "20", "2,000",
+                  "2025-03-26", "2025-06-18", "2025-11-25", "Nothing is sent to a language model",
+                  "DOOR_ENABLED", "401", door.LIMIT_REACHED):
+        assert words in page, words
+    assert "–" not in page and "—" not in page
+    guide = section("docs/operators-guide.md", "Phone app keys")
+    for words in ("DOOR_ENABLED", "Phone app key", "My account", "Make a key", "Withdraw the key", "form"):
+        assert words in guide, words
+    assert "card" not in guide.lower()
+    assert "DOOR_ENABLED" in (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "DOOR_ENABLED" in section("CLAUDE.md", "Deploy")

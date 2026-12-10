@@ -542,3 +542,4 @@ form.near button { min-height: 44px; }
 .door-key { display: block; padding: 0.6rem 0.75rem; overflow-wrap: anywhere; user-select: all; }
 .key-form { margin: 0 0 14px; }
 .key-form > p { margin: 0 0 8px; }
+.key-form button { min-height: 44px; font: inherit; }

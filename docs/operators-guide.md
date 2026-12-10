@@ -372,6 +372,43 @@ The same box sits at the top of the Issues, My posts and About pages, and takes 
 
 Home answers questions only when `ASK_ENABLED` is on as well. Without it, Home posts statements, nothing on it mentions asking, and the lists hold statements only.
 
+## Phone app keys
+
+This part is new in version 0.4. It lets an app on a phone, with its own small language model, read the database and post to it for one member. It has its own switch in Render, `DOOR_ENABLED`, and until it is set nothing on the site changes.
+
+To switch it on:
+
+1. Sign in to Render and open your service.
+2. Click **Environment**.
+3. Add `DOOR_ENABLED` with the value `true`. Click **Save**. Render restarts the site. This takes a few minutes.
+
+To switch it off, delete the value and save. Keys that people made are kept but stop working, and they work again if you switch it back on.
+
+With the switch on, My account has a new last section, "Phone app key":
+
+* **Make a key** shows a long key, once. The person copies it into the app on their phone right away. The site keeps no copy that could be read back, so a lost key cannot be shown again. They make a new one.
+* **Make a new key** replaces the key. The old one stops working at once.
+* **Withdraw the key** stops it working, with no new one.
+* A new key can only read. **Let this key post statements** lets the app post in that person's name, and **Stop this key posting** takes that back.
+
+Any member can make a key. A key belongs to one person. It can do less than that person can do on the website, and it never opens the back room, not even yours.
+
+What an app can do with a key:
+
+* Find the issues, solutions, evidence and statements that match a question, each with a link to its page.
+* Open one of them and read what the site holds on it.
+* Post a statement, when the person has allowed it. The app can send the statement with its form filled in, or just the statement as written. A statement sent as written can have its form completed on the website, through Edit.
+
+Nothing an app asks is sent to the site's language model. The site only hands back what it holds, and the phone's own language model writes the answer. A statement posted anonymously stays anonymous.
+
+A statement posted from a phone looks like any other. The person who wrote it can edit or delete it on the website. It does not get a place, a check of its links or follow-up questions. Those belong to the form on the website.
+
+There are daily limits, so a lost key cannot be used to copy everything out: each key can find and open 200 times a day and post 20 times a day, and all keys together can make 2,000 calls a day. If someone loses a phone, they sign in on the website and withdraw the key. If you switch a person's account off in the back room, their key stops working too.
+
+A copy downloaded from the back room does not hold keys. After a copy is put back, everyone who had a key makes a new one.
+
+The description for a developer who wants to connect another app is in `docs/door.md`.
+
 ## Who to ask
 
 For accounts, entering people and the back room, you are in charge. For anything that means changing how the site works, or putting a copy back, ask a developer. The list of things planned for later came with this guide. Hand it to whoever helps you, so nobody starts from scratch.
