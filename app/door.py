@@ -5,9 +5,9 @@ calls a language model, so nothing a member asks through the door is sent to one
 """
 from dataclasses import dataclass
 from typing import Any, Callable
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
-from app import graph, graph_search, search
+from app import ask, graph, graph_search, search
 from app.auth import DailyLimit, KeyedLimit
 
 SERVER_INSTRUCTIONS = ("Open Collective Intelligence is a shared database of issues, solutions and evidence that "
@@ -140,6 +140,53 @@ TOOLS.append({
                     "properties": {"question": {"type": "string", "description": "The question, in plain words."}},
                     "required": ["question"]}})
 _RUN["search_records"] = search_records
+
+
+# open_item: one issue, solution or piece of evidence, as Ask reads it. A small language model copies a link
+# more reliably than a kind and a key, so the tool takes the link search_records gave.
+NOT_A_LINK = "Please give a link that search_records returned."
+NOTHING_THERE = "Nothing in the database is at that link."
+ITEM_CHARS, LINK_CHARS = 4000, 2000
+
+
+def _item(link_text, site_url: str) -> tuple[str, str] | None:
+    """(kind, key) for a link to this site's own page of an issue, a solution or a piece of evidence."""
+    if not isinstance(link_text, str) or not 0 < len(link_text.strip()) <= LINK_CHARS:
+        return None
+    try:
+        parts = urlsplit(link_text.strip())
+    except ValueError:
+        return None
+    if parts.scheme or parts.netloc:  # a whole address must be this site's own
+        if parts.scheme not in ("http", "https") or parts.netloc != urlsplit(site_url).netloc:
+            return None
+    elif not parts.path.startswith("/"):
+        return None
+    pieces = parts.path.strip("/").split("/")
+    if len(pieces) != 2 or pieces[0] not in _PAGES.values() or not pieces[1]:
+        return None
+    return pieces[0], unquote(pieces[1])
+
+
+def open_item(member: DoorMember, arguments: dict, *, site_url: str, request_id: str | None) -> str:
+    item = _item(arguments.get("link"), site_url)
+    if item is None:
+        raise Refused(NOT_A_LINK)
+    take_read(member.key)
+    read = {"issues": ask.issue_digest, "solutions": ask.solution_digest, "evidence": ask.evidence_digest}[item[0]]
+    digest = read(item[1], cap=ITEM_CHARS)
+    if digest is None:
+        raise Refused(NOTHING_THERE)
+    return digest.text[:ITEM_CHARS]
+
+
+TOOLS.append({
+    "name": "open_item",
+    "description": "Open one issue, solution or piece of evidence by a link that search_records returned.",
+    "inputSchema": {"type": "object",
+                    "properties": {"link": {"type": "string", "description": "A link search_records returned."}},
+                    "required": ["link"]}})
+_RUN["open_item"] = open_item
 
 
 def call(member: DoorMember, name: str, arguments: dict, *, site_url: str, request_id: str | None) -> str:

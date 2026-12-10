@@ -162,3 +162,71 @@ def test_the_three_definitions_fit_hanamis_budget():
 def test_search_records_is_defined_with_one_required_question():
     tool = next(t for t in door.TOOLS if t["name"] == "search_records")
     assert tool["inputSchema"]["required"] == ["question"] and list(tool["inputSchema"]["properties"]) == ["question"]
+
+
+# open_item: one issue, solution or piece of evidence, as Ask reads it.
+@pytest.fixture
+def stub_digests(monkeypatch):
+    opened = []
+
+    def digest(kind):
+        def read(key, *, cap):
+            opened.append((kind, key, cap))
+            return None if key == "unknown" else SimpleNamespace(text=(f"{kind} {key}\n" + "line of the digest\n" * 400)[:cap])
+        return read
+
+    monkeypatch.setattr("app.ask.issue_digest", digest("issue"))
+    monkeypatch.setattr("app.ask.solution_digest", digest("solution"))
+    monkeypatch.setattr("app.ask.evidence_digest", digest("evidence"))
+    return opened
+
+
+def open_item(link, member=MEMBER):
+    return door.call(member, "open_item", {"link": link}, site_url=SITE, request_id=None)
+
+
+@pytest.mark.parametrize("link, kind", [("https://record.example/issues/affordable%20housing", "issue"),
+                                        ("https://record.example/solutions/affordable%20housing", "solution"),
+                                        ("https://record.example/evidence/affordable%20housing", "evidence"),
+                                        ("/issues/affordable%20housing", "issue"),
+                                        ("  https://record.example/issues/affordable%20housing/ ", "issue"),
+                                        ("https://record.example/issues/affordable%20housing?x=1#top", "issue")])
+def test_each_kind_of_link_opens_what_ask_reads_capped_at_4000(stub_digests, link, kind):
+    out = open_item(link)
+    assert stub_digests == [(kind, "affordable housing", 4000)]
+    assert out.startswith(f"{kind} affordable housing") and len(out) <= 4000
+
+
+def test_a_link_with_a_percent_encoded_key_is_read(stub_digests):
+    open_item("https://record.example/issues/caf%C3%A9s%20%26%20bars")
+    assert stub_digests[0][1] == "cafés & bars"
+
+
+@pytest.mark.parametrize("link", ["", "https://evil.example/issues/x", "https://record.example/admin", "/issues/",
+                                  "javascript:alert(1)", 12, None, "https://record.example/issues/a/b",
+                                  "https://record.example.evil.example/issues/x", "//evil.example/issues/x",
+                                  "ftp://record.example/issues/x", "/posts/x", "issues/x", "x" * 5000])
+def test_any_other_link_gets_a_plain_sentence(stub_digests, link):
+    with pytest.raises(door.Refused, match="Please give a link that search_records returned."):
+        open_item(link)
+    assert stub_digests == [] and door.reads_per_key.uses == {}
+
+
+def test_an_unknown_key_says_so(stub_digests):
+    with pytest.raises(door.Refused, match="Nothing in the database is at that link."):
+        open_item("/issues/unknown")
+
+
+def test_an_open_counts_as_a_read(stub_digests, stub_search):
+    for _ in range(199):
+        find()
+    open_item("/issues/x")
+    with pytest.raises(door.Refused, match="today's limit"):
+        open_item("/issues/x")
+    with pytest.raises(door.Refused, match="today's limit"):
+        find()
+
+
+def test_open_item_is_defined_with_one_required_link():
+    tool = next(t for t in door.TOOLS if t["name"] == "open_item")
+    assert tool["inputSchema"]["required"] == ["link"] and list(tool["inputSchema"]["properties"]) == ["link"]
