@@ -5,6 +5,10 @@ calls a language model, so nothing a member asks through the door is sent to one
 """
 from dataclasses import dataclass
 from typing import Any, Callable
+from urllib.parse import quote
+
+from app import graph, graph_search, search
+from app.auth import DailyLimit, KeyedLimit
 
 SERVER_INSTRUCTIONS = ("Open Collective Intelligence is a shared database of issues, solutions and evidence that "
                        "people have written. Use search_records before answering a question about it, and give "
@@ -32,6 +36,110 @@ class Refused(Exception):
 # One definition per tool, as tools/list sends them, and the function each name runs.
 TOOLS: list[dict[str, Any]] = []
 _RUN: dict[str, Callable[..., str]] = {}
+
+
+# Limits of the door's own, held in this process. Finding and opening share one count for each key, so a lost
+# key cannot be used to copy the database out, and all keys together share the site's.
+LIMIT_REACHED = "This key has reached today's limit. Please try again tomorrow."
+reads_per_key = KeyedLimit(200, 86400)
+site_daily = DailyLimit(capacity=2000)
+
+
+class _EveryMinute:
+    """DailyLimit also asks a per minute bucket; the door has none."""
+
+    @staticmethod
+    def take() -> bool:
+        return True
+
+
+def take_read(member_key: str) -> None:
+    """Count one find or open against the key and the site, or raise Refused. A read the site's limit refuses
+    is given back to the key."""
+    if not reads_per_key.take(member_key):
+        raise Refused(LIMIT_REACHED)
+    if not site_daily.take(_EveryMinute):
+        reads_per_key.give_back(member_key)
+        raise Refused(LIMIT_REACHED)
+
+
+_PAGES = {"Issue": "issues", "Solution": "solutions", "Evidence": "evidence"}
+
+
+def link(site_url: str, label: str, key: str) -> str:
+    """The address of an issue's, a solution's or a piece of evidence's own page."""
+    return f"{site_url.rstrip('/')}/{_PAGES[label]}/{quote(key, safe='')}"
+
+
+def _one_line(text: str, limit: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[:limit].rstrip() + "…"
+
+
+# search_records: what Ask's search finds, as names with links. No answer is written here: the app's own
+# language model writes it from these lines.
+NO_QUESTION = "Please give a question in words."
+NOTHING_FOUND = "Nothing in the database matches that question."
+FOUND_NAMES, FOUND_STATEMENTS, STATEMENT_CHARS, FOUND_CHARS = 8, 5, 200, 3000
+_HEADINGS = (("Issue", "Issues:"), ("Solution", "Solutions:"), ("Evidence", "Evidence:"))
+
+
+def _statement_lines(query: str, words: list, site_url: str) -> list[str]:
+    rows = sorted(graph_search.search_posts(query), key=lambda row: -search.words_held(row["text"], words))
+    rows = rows[:FOUND_STATEMENTS]
+    structure = graph.post_structure([row["id"] for row in rows]) if rows else {}
+    lines = []
+    for row in rows:
+        # An anonymous statement stays anonymous: its writer's name never leaves through the door.
+        who = "Anonymous" if row.get("anonymous") or not row.get("display_name") else row["display_name"]
+        claimed = next((edge["to_key"] for edge in structure.get(row["id"], [])
+                        if edge.get("rel") == "CLAIM" and edge.get("to_label") == "Issue"), None)
+        where = " " + link(site_url, "Issue", claimed) if claimed else ""
+        lines.append(f"- {_one_line(who, 120)}, {row['created_at'].strftime('%-d %B %Y')}: "
+                     f"{_one_line(row['text'], STATEMENT_CHARS)}{where}")
+    return lines
+
+
+def _capped(lines: list[str], limit: int) -> str:
+    """The lines that fit in `limit` characters, cut at a line's end."""
+    kept, size = [], 0
+    for line in lines:
+        if size + len(line) + (1 if kept else 0) > limit:
+            break
+        size += len(line) + (1 if kept else 0)
+        kept.append(line)
+    while kept and not kept[-1].startswith("- "):  # a heading left with nothing under it
+        kept.pop()
+    return "\n".join(kept)
+
+
+def search_records(member: DoorMember, arguments: dict, *, site_url: str, request_id: str | None) -> str:
+    question = arguments.get("question")
+    if not isinstance(question, str) or not question.strip():
+        raise Refused(NO_QUESTION)
+    take_read(member.key)
+    query = search.question_query(question)
+    if query is None:
+        return NOTHING_FOUND
+    names = graph_search.search_names(query)[:FOUND_NAMES]
+    lines: list[str] = []
+    for label, heading in _HEADINGS:
+        found = [f"- {_one_line(row['name'], 300)} {link(site_url, label, row['key'])}"
+                 for row in names if row["label"] == label]
+        lines += [heading, *found] if found else []
+    statements = _statement_lines(query, search.question_words(question), site_url)
+    lines += ["Statements:", *statements] if statements else []
+    return _capped(lines, FOUND_CHARS) or NOTHING_FOUND
+
+
+TOOLS.append({
+    "name": "search_records",
+    "description": "Find issues, solutions, evidence and statements in the database that match a question. "
+                   "Returns names with links.",
+    "inputSchema": {"type": "object",
+                    "properties": {"question": {"type": "string", "description": "The question, in plain words."}},
+                    "required": ["question"]}})
+_RUN["search_records"] = search_records
 
 
 def call(member: DoorMember, name: str, arguments: dict, *, site_url: str, request_id: str | None) -> str:
