@@ -51,14 +51,13 @@ These are choices this plan made where the scope is silent. Each has a default s
 2. **How a door post is marked:** `Post.source` is `"door"`. Nothing new is drawn on the public pages; the back room can read it. Showing a mark to members would need copy from John.
 3. **Copy for My account** (Task 3), which John has not seen.
 4. **Running small models on the computer with Ollama.** Whether LFM3 Omni can be run this way is not yet checked (Task 10, Step 1).
-6. **The other two models (11 December 2026).** The builder's working choice, until John agrees it: LFM3-1.7B (Liquid's text only model, same license as LFM3 Omni, and Hanami's README says it runs any official quantized LFM3 file) and Gemma 4 E4B (another maker, Apache 2.0, about twice the size; Google publishes no GGUF of its own, so a community one is named and its hash recorded). Qwen was looked at and left out: its own page lists no current model of 4B or under.
+6. **The other two models (11 December 2026).** Agreed with John by email on 11 December 2026: LFM3-1.7B (Liquid's text only model, same license as LFM3 Omni, and Hanami's README says it runs any official quantized LFM3 file) and Gemma 4 E4B (another maker, Apache 2.0, about twice the size; Google publishes no GGUF of its own, so a community one is named and its hash recorded). Qwen was looked at and left out: its own page lists no current model of 4B or under.
 5. **Downloads for the emulator** (Android command line tools, a system image, Hanami's package and a model, roughly 4 GB) need the builder's go before Task 6.
 
 ## Needed from John
 
 * The five test statements (Part 2).
 * A say on the set of up to twenty questions, drafted by the builder from questions John has already asked.
-* Agreement to the two other models (decision 6). The scope says the choice is agreed with John.
 * Agreement to the My account copy in Task 3.
 * About an hour with each phone for Task 14.
 
@@ -497,7 +496,7 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, mem
 - `run_statement(chat, tools, statement) -> dict` and `run_question(chat, tools, question) -> dict`, each taking `chat(messages, tools) -> message` so tests can pass a fake.
 - Saved for each statement: the tool calls the model made, the arguments of its `post_statement` call, the door's reply, seconds taken. For each question: the tool calls, the final answer, the links it gave, seconds taken.
 
-- [ ] **Step 1: Check that the models can be run.** Find LFM3 Omni for Ollama or as a GGUF file, confirm its license allows this use, and confirm it accepts tool definitions. The other two are in decision 6 above, to be agreed with John; check each the same way. If LFM3 Omni cannot be run on a computer, stop for the builder.
+- [ ] **Step 1: Check that the models can be run.** Find LFM3 Omni for Ollama or as a GGUF file, confirm its license allows this use, and confirm it accepts tool definitions. The other two are in decision 6 above, agreed with John; check each the same way. If LFM3 Omni cannot be run on a computer, stop for the builder.
 - [ ] **Step 2: Write the failing tests** with a fake `chat`: a model that calls `post_statement` once has its arguments saved; a model that answers without calling any tool is saved as such (not an error); a model that loops is stopped after 6 tool calls; a model that returns malformed arguments has the door's sentence saved; the script refuses a site that is not on this machine.
 - [ ] **Step 3: Implement,** then run the tests, expect PASS.
 - [ ] **Step 4: One run for each model, each on a fresh database.** For each model: wipe the local trial database (its own Docker container and port, never 7687), load the seed, start the site, make a key with writing on, run the script. The prototype's own run is made the same way through `scripts/cards.py` and `scripts/asks.py` on the same statements and questions.
