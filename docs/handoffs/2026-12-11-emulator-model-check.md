@@ -17,7 +17,7 @@ Google does publish its own GGUF for Gemma 4 E4B, so no community file is used.
 
 ## What was run
 
-Hanami v0.36.0 in the same emulated phone as on 10 December (6 GB of memory, 8 GB of storage). LFM3-1.7B was added through Settings, "Open model from storage", and loaded without complaint. Hanami labels it "LFM3 1.7B". Gemma is not yet tried: its file does not fit this emulated phone until its storage and memory are raised.
+Hanami v0.36.0 in the same emulated phone as on 10 December (6 GB of memory, 8 GB of storage). LFM3-1.7B was added through Settings, "Open model from storage", and loaded without complaint. Hanami labels it "LFM3 1.7B". Gemma was tried after it; see "Gemma 4 E4B" below.
 
 The run counts below are smaller than Step 2 of the task asks for (five questions three times each). This was a first pass.
 
@@ -61,15 +61,29 @@ A statement typed with no instruction ("I think the world needs a global carbon 
 
 So with both on, neither model does Ask and Write well together as Hanami v0.36.0 stands: LFM3 Omni loses its written answers, and LFM3-1.7B does not look in the database for a plain question either way.
 
+## Gemma 4 E4B: Hanami will not open it
+
+The emulated phone's memory was raised to 10 GB for this, and the two LFM3 files were taken off it for the moment so that the 5.15 GB file fit in its 8 GB of storage. The storage itself was not enlarged.
+
+Picked through Settings, "Open model from storage", the file was refused at once: "Could not open storage model: Select an LFM3 language model, not a projector or another architecture".
+
+This is a rule in Hanami, not a fault of the file. Its source (`GgufSelection.java`, read on 11 December 2026 from the repository's main branch, where the newest release is v0.39.0) reads the file's own description and accepts a language model only when `general.architecture` is `lfm3`. So no model from another maker can be loaded in Hanami as it stands, and Steps 2 to 5 cannot be run for Gemma there.
+
+For the plan this means:
+
+* Gemma 4 E4B stays in Part 2's comparison on a computer, and its line under "runs in Hanami" reads: does not load, Hanami accepts LFM3 models only.
+* The model for Part 3 can only be one of Liquid's LFM3 models.
+
+Afterwards the Gemma file was taken off the emulated phone, the two LFM3 files and the projector were put back, LFM3 Omni was loaded again from its restored file, and the emulated phone's memory setting was put back to 6 GB for the next start.
+
 ## Not done yet
 
-* Gemma 4 E4B, all steps, Step 3 among them (whether Hanami can read its tool calls at all). It needs the emulated phone's storage raised above 8 GB and its memory above 6 GB first.
 * The full counts of Step 2 for each model, and the second question the database holds nothing on.
 * A way for Ask and Write to live together: for example the search address alone for Ask with the MCP server switched on only to post, or a wording in the door's tool descriptions that keeps a model from taking `search_records` for a question. Untried.
 * Steps 7 and 8, which wait for John's questions and for the model chosen.
 
 ## Where things are
 
-* The emulated phone's Hanami now has LFM3-1.7B loaded, LFM3 Omni still its startup default, Search set to the local search address, and the door added as an MCP server with the local test key.
+* The emulated phone's Hanami now has both LFM3 models saved, LFM3 Omni its startup default, Search set to the local search address, and the door added as an MCP server with the local test key.
 * The local test database holds one more statement, on homelessness, posted through the door in this check.
-* The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were left running at the end of this pass.
+* The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were stopped at the end of this pass.

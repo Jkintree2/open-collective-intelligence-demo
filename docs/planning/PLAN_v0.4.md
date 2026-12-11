@@ -51,7 +51,7 @@ These are choices this plan made where the scope is silent. Each has a default s
 2. **How a door post is marked:** `Post.source` is `"door"`. Nothing new is drawn on the public pages; the back room can read it. Showing a mark to members would need copy from John.
 3. **Copy for My account** (Task 3), which John has not seen.
 4. **Running small models on the computer with Ollama.** Whether LFM3 Omni can be run this way is not yet checked (Task 10, Step 1).
-6. **The other two models (11 December 2026).** Agreed with John by email on 11 December 2026: LFM3-1.7B (Liquid's text only model, same license as LFM3 Omni, and Hanami's README says it runs any official quantized LFM3 file) and Gemma 4 E4B (another maker, Apache 2.0, about twice the size; Google's own 4 bit GGUF, `gemma-4-E4B_q4_0-it.gguf`, about 5.2 GB, its hash recorded). Qwen was looked at and left out: its own page lists no current model of 4B or under.
+6. **The other two models (11 December 2026).** Agreed with John by email on 11 December 2026: LFM3-1.7B (Liquid's text only model, same license as LFM3 Omni, and Hanami's README says it runs any official quantized LFM3 file) and Gemma 4 E4B (another maker, Apache 2.0, about twice the size; Google's own 4 bit GGUF, `gemma-4-E4B_q4_0-it.gguf`, about 5.2 GB, its hash recorded). Found on 11 December 2026: Hanami opens only files whose architecture is `lfm3`, so Gemma is compared on a computer only and cannot be the model for Part 3. Qwen was looked at and left out: its own page lists no current model of 4B or under.
 5. **Downloads for the emulator** (Android command line tools, a system image, Hanami's package and a model, roughly 4 GB) need the builder's go before Task 6.
 
 ## Needed from John
