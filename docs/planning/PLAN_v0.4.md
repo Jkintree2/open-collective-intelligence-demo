@@ -51,12 +51,14 @@ These are choices this plan made where the scope is silent. Each has a default s
 2. **How a door post is marked:** `Post.source` is `"door"`. Nothing new is drawn on the public pages; the back room can read it. Showing a mark to members would need copy from John.
 3. **Copy for My account** (Task 3), which John has not seen.
 4. **Running small models on the computer with Ollama.** Whether LFM3 Omni can be run this way is not yet checked (Task 10, Step 1).
+6. **The other two models (11 December 2026).** The builder's working choice, until John agrees it: LFM3-1.7B (Liquid's text only model, same license as LFM3 Omni, and Hanami's README says it runs any official quantized LFM3 file) and Gemma 4 E4B (another maker, Apache 2.0, about twice the size; Google publishes no GGUF of its own, so a community one is named and its hash recorded). Qwen was looked at and left out: its own page lists no current model of 4B or under.
 5. **Downloads for the emulator** (Android command line tools, a system image, Hanami's package and a model, roughly 4 GB) need the builder's go before Task 6.
 
 ## Needed from John
 
 * The five test statements (Part 2).
 * A say on the set of up to twenty questions, drafted by the builder from questions John has already asked.
+* Agreement to the two other models (decision 6). The scope says the choice is agreed with John.
 * Agreement to the My account copy in Task 3.
 * About an hour with each phone for Task 14.
 
@@ -495,7 +497,7 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, mem
 - `run_statement(chat, tools, statement) -> dict` and `run_question(chat, tools, question) -> dict`, each taking `chat(messages, tools) -> message` so tests can pass a fake.
 - Saved for each statement: the tool calls the model made, the arguments of its `post_statement` call, the door's reply, seconds taken. For each question: the tool calls, the final answer, the links it gave, seconds taken.
 
-- [ ] **Step 1: Check that the models can be run.** Find LFM3 Omni for Ollama or as a GGUF file, confirm its license allows this use, and confirm it accepts tool definitions. Pick up to two others with John from models that also run in Hanami where possible. If LFM3 Omni cannot be run on a computer, stop for the builder.
+- [ ] **Step 1: Check that the models can be run.** Find LFM3 Omni for Ollama or as a GGUF file, confirm its license allows this use, and confirm it accepts tool definitions. The other two are in decision 6 above, to be agreed with John; check each the same way. If LFM3 Omni cannot be run on a computer, stop for the builder.
 - [ ] **Step 2: Write the failing tests** with a fake `chat`: a model that calls `post_statement` once has its arguments saved; a model that answers without calling any tool is saved as such (not an error); a model that loops is stopped after 6 tool calls; a model that returns malformed arguments has the door's sentence saved; the script refuses a site that is not on this machine.
 - [ ] **Step 3: Implement,** then run the tests, expect PASS.
 - [ ] **Step 4: One run for each model, each on a fresh database.** For each model: wipe the local trial database (its own Docker container and port, never 7687), load the seed, start the site, make a key with writing on, run the script. The prototype's own run is made the same way through `scripts/cards.py` and `scripts/asks.py` on the same statements and questions.
@@ -515,6 +517,27 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, mem
 
 ---
 
+### Task 11A: The emulator check, each model inside Hanami
+
+Added 11 December 2026. Tasks 10 and 11 try the models on a computer, through the door's tools. This task tries the same models where Part 3 will use them: in Hanami, in the emulator `oci_hanami`, against the local site. It needs no statements from John, so it can run before Task 10. What was learned on 10 December with LFM3 Omni is in `docs/handoffs/2026-12-10-inspector-and-hanami-check.md` and is the first row of this task's table.
+
+**Files:**
+- Create: `docs/handoffs/<date>-emulator-model-check.md` (the results; no runs, keys or pictures in the repository)
+- Modify: nothing in `app/`. If a model needs the search address to answer differently, stop for the builder: the wording is held by `tests/test_door_search.py`.
+
+**Rules for every step:** the local site and the local test database only, a key made on a local test account, `example.org` addresses, and the same Hanami version for all three models (v0.36.0, the one the 10 December runs used) so the rows can be compared. Each download is named to the builder first (file, source, size) and waits for the builder's go. Speed in an emulator says nothing about a phone and is not compared.
+
+- [ ] **Step 1: Get each model into Hanami.** LFM3 Omni 2B (Q4_K_M) is there. Add LFM3-1.7B (Q4_K_M, from Liquid's own GGUF repository) and Gemma 4 E4B (one named community GGUF at 4 bit; record its source and SHA-256). Load each through Settings, Model. Note whether it loads, how much memory the emulator needs, and whether a plain chat answer comes back.
+- [ ] **Step 2: Ask through the search address.** Hanami's Search setting points at `GET /mcp/search` with the key, and the door's MCP server is removed, as on 10 December. The same five questions the database holds something on, three runs each, then the two it holds nothing on (unicorns, football hooligans), three runs each. For each run note: was an answer written, how many searches, did the answer use what the database holds, did it add the model's own knowledge, were the links shown. LFM3 Omni's row is already there: 19 written in 19, and the nothing held case unreliable.
+- [ ] **Step 3: Does Hanami read the model's tool calls at all?** Hanami's documents describe Liquid's own formats and plain JSON only. For Gemma, look at the Trace panel on a question that should search. If the model asks for a search in a form Hanami does not read, record "loads in Hanami, cannot use the door there" and stop this task for that model. It stays in Tasks 10 and 11, with that note beside it.
+- [ ] **Step 4: Write through the door's tools.** Add the door as an MCP server with a key that may post. Three seed style statements, one run each: does the model call `post_statement`, what does it put in each field, does Hanami's approval form show it correctly, does the post arrive in the local database. On 10 December LFM3 Omni put the whole sentence in one field; record the same for the others.
+- [ ] **Step 5: Both set at once.** With the Search setting and the MCP server both on, ask one question and write one statement. Note which route the model takes for each. On 10 December LFM3 Omni took the MCP tool for a question and stopped at the approval form. If no model can hold both, Part 3's setup steps (Task 12) need a way round it, and that is a decision for the builder before Task 12.
+- [ ] **Step 6: Write the results** as one table, a row a model, in the handoff note, with what the emulator could not show. Carry "runs in Hanami: yes, no, or loads but cannot use the door" into Task 11's note for each model.
+- [ ] **Step 7: Once John's questions are agreed,** repeat Step 2 with them for the models still standing, so Part 3's choice rests on his questions and not only on the five from 10 December.
+- [ ] **Step 8: Before Task 12,** run Step 2 once more for the chosen model on Hanami's newest release, since the setup steps will send John there. A difference from the v0.36.0 row is recorded and goes to the builder.
+
+---
+
 ### Task 12: Part 3, the setup steps
 
 **Files:**
@@ -523,7 +546,7 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, mem
 
 - [ ] **Step 1:** Write the steps from what Task 6 showed, with a picture of each screen from the emulator: installing Hanami, downloading the model once over Wi-Fi, making a key on My account, entering the address and the key, asking a first question, and switching writing on before a first statement.
 - [ ] **Step 2:** Follow the steps from nothing in a fresh emulator, exactly as written, against the local site. Fix every step that was not enough.
-- [ ] **Step 3:** In the emulator, check Ask (a typed and a spoken question, with the links shown) and Write by both routes: the model fills in the form and the app asks for approval; and the statement sent as written, then completed on the website. Note what the emulator could not show.
+- [ ] **Step 3:** In the emulator, with the model and the settings Task 11A found to work, check Ask (a typed and a spoken question, with the links shown) and Write by both routes: the model fills in the form and the app asks for approval; and the statement sent as written, then completed on the website. Note what the emulator could not show.
 
 ---
 
@@ -562,4 +585,4 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, mem
 
 ## Order of work
 
-Tasks 1 to 5, then the Hanami check (6), then 7 to 9: Part 1. Task 15 can run beside any of them, since it shares no files. Tasks 10 and 11 need Part 1 and John's statements. Tasks 12 to 14 need the model chosen in Task 11.
+Tasks 1 to 5, then the Hanami check (6), then 7 to 9: Part 1. Task 15 can run beside any of them, since it shares no files. Tasks 10 and 11 need Part 1 and John's statements. Task 11A (the emulator check) needs Part 1 only, so its Steps 1 to 6 can run while John's statements are awaited; its Step 7 needs his questions. Tasks 12 to 14 need the model chosen in Task 11, among those Task 11A showed Hanami can use.
