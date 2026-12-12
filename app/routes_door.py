@@ -114,11 +114,14 @@ def _refusal(status_code: int) -> Response:
     return Response(status_code=status_code, headers=_REFUSED[status_code])
 
 
-def _tool_call(message_id, params, member: door.DoorMember, request: Request) -> dict:
+def _tool_call(message_id, params, member: door.DoorMember, request: Request, tools: list) -> dict:
     name = params.get("name") if isinstance(params, dict) else None
     arguments = params.get("arguments", {}) if isinstance(params, dict) else None
     if not isinstance(name, str) or not isinstance(arguments, dict):
         return _error(message_id, INVALID_PARAMS, "A tool call needs a name and an object of arguments.")
+    # An address that lists only some of the tools answers only for those; door.call knows the whole list.
+    if tools is not door.TOOLS and name not in [tool["name"] for tool in tools]:
+        return _error(message_id, INVALID_PARAMS, f"Unknown tool: {name[:80]}")
     request_id = getattr(request.state, "request_id", None)
     started, failed = time.perf_counter(), False
     try:
@@ -137,7 +140,7 @@ def _tool_call(message_id, params, member: door.DoorMember, request: Request) ->
     return _result(message_id, {"content": [{"type": "text", "text": text}], "isError": failed})
 
 
-def _answer(message, member: door.DoorMember, request: Request) -> dict | None:
+def _answer(message, member: door.DoorMember, request: Request, tools: list) -> dict | None:
     """The answer to one JSON-RPC message, or None for one that gets none (a notification, a response)."""
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _error(None, INVALID_REQUEST, "Not a JSON-RPC 2.0 message.")
@@ -160,19 +163,19 @@ def _answer(message, member: door.DoorMember, request: Request) -> dict | None:
     if method == "ping":
         return _result(message_id, {})
     if method == "tools/list":
-        return _result(message_id, {"tools": door.TOOLS})
+        return _result(message_id, {"tools": tools})
     if method == "tools/call":
-        return _tool_call(message_id, params, member, request)
+        return _tool_call(message_id, params, member, request, tools)
     return _error(message_id, METHOD_NOT_FOUND, f"Method not found: {method[:80]}")
 
 
-def _answer_all(body, member: door.DoorMember, request: Request) -> Response:
+def _answer_all(body, member: door.DoorMember, request: Request, tools: list) -> Response:
     if isinstance(body, list):  # several messages at once, which the 2025-03-26 version allows
         if not body:
             return _json(_error(None, INVALID_REQUEST, "An empty list of messages."), 400)
-        answers = [answer for answer in (_answer(message, member, request) for message in body) if answer]
+        answers = [answer for answer in (_answer(message, member, request, tools) for message in body) if answer]
         return _json(answers) if answers else Response(status_code=202)
-    answer = _answer(body, member, request)
+    answer = _answer(body, member, request, tools)
     if answer is None:
         return Response(status_code=202)
     invalid = "error" in answer and answer["error"]["code"] == INVALID_REQUEST
@@ -181,6 +184,25 @@ def _answer_all(body, member: door.DoorMember, request: Request) -> Response:
 
 @router.post("/mcp", dependencies=[Depends(door_on)])
 async def mcp(request: Request) -> Response:
+    return await _door(request, door.TOOLS)
+
+
+# POST /mcp/post: the same door with post_statement alone. An app that asks for approval before every tool
+# call, and gives its language model no turn afterwards, cannot answer a question through search_records
+# (Hanami, 12 December 2026). Such an app asks through GET /mcp/search and is given this address for posting,
+# so its language model has one tool, and no second way to look something up. The tool is described more
+# sharply here: with those words a statement that began "I think" was posted with no instruction, three runs
+# in three, and nine questions in nine still went to the search.
+POST_ONLY = [{**tool, "description": door.POST_ONLY_DESCRIPTION} for tool in door.TOOLS
+             if tool["name"] == "post_statement"]
+
+
+@router.post("/mcp/post", dependencies=[Depends(door_on)])
+async def mcp_post(request: Request) -> Response:
+    return await _door(request, POST_ONLY)
+
+
+async def _door(request: Request, tools: list) -> Response:
     if not _origin_ok(request):
         return _json(_error(None, INVALID_REQUEST, "This address is not for pages on other sites."), 403)
     member, refused = await run_in_threadpool(_caller, request)
@@ -201,7 +223,7 @@ async def mcp(request: Request) -> Response:
         body = json.loads(raw)
     except (ValueError, RecursionError):  # not JSON, or nested too deep to read
         return _json(_error(None, PARSE_ERROR, "The body is not JSON."), 400)
-    return await run_in_threadpool(_answer_all, body, member, request)
+    return await run_in_threadpool(_answer_all, body, member, request, tools)
 
 
 # GET /mcp/search: the door's finds for a phone app's own search setting, in the shape such a setting reads
@@ -255,5 +277,5 @@ def _only(path: str, allowed: str) -> None:
 
 
 for _path, _allowed in (("/account/key", "POST"), ("/account/key/withdraw", "POST"), ("/account/key/write", "POST"),
-                        ("/mcp", "POST"), ("/mcp/search", "GET")):
+                        ("/mcp", "POST"), ("/mcp/post", "POST"), ("/mcp/search", "GET")):
     _only(_path, _allowed)

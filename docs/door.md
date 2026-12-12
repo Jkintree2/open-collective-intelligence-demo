@@ -95,6 +95,19 @@ When nothing matches, the list is empty. A result that said so in words was trie
 
 A search counts as one read for the key. Over a limit the address answers 429, with no key 401, and when something breaks 503, each with an empty list where there is a body. The question is in the address, so the site logs the path only and never the question.
 
+## The posting address
+
+Such an app also asks the person to approve every tool call and gives its language model no turn afterwards. So a question sent to `search_records` there stops at the approval and no answer is written. Hanami v0.36.0 to v0.39.0 works this way. For those apps the door has a third address that lists `post_statement` alone:
+
+```
+POST /mcp/post
+Authorization: Bearer oci_...
+```
+
+It is the same door in every other way: the same key, the same messages, the same limits, and the same `post_statement`. `tools/list` returns the one tool, and a call to any other is refused as unknown. Here the tool's description says more about when to use it: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Fill in the issue, solutions and evidence the statement names. Only the text is required."
+
+The setup for such an app is then: its search setting at `GET /mcp/search` for questions, and this address as its one MCP server for posting. What that did in Hanami is in `docs/handoffs/2026-12-11-emulator-model-check.md`.
+
 ## Limits
 
 * Each key: 200 finds and opens a day, taken together, and 20 posts a day.

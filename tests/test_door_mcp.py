@@ -213,7 +213,7 @@ def test_a_body_nested_too_deep_to_read_is_a_parse_error_and_never_a_500(mcp):
 
 # Branch check, 12 December 2026.
 @pytest.mark.parametrize("method, path", [("GET", "/mcp"), ("DELETE", "/mcp"), ("PUT", "/mcp"), ("OPTIONS", "/mcp"),
-                                          ("POST", "/mcp/search"), ("GET", "/account/key"),
+                                          ("POST", "/mcp/search"), ("GET", "/account/key"), ("GET", "/mcp/post"),
                                           ("GET", "/account/key/withdraw"), ("GET", "/account/key/write")])
 def test_no_other_method_shows_the_door_while_it_is_off(member_app, switch, method, path):
     off = member_app.client.request(method, path, headers=AUTH)
@@ -264,3 +264,52 @@ def test_wrong_keys_are_forgotten_after_their_minute_and_a_withdrawn_key_is_not_
     assert not wrong.closed_to("good", now=101)
     wrong.note("good", False, now=101)  # withdrawn since: it opens nothing now
     assert wrong.closed_to("good", now=102)
+
+
+# POST /mcp/post: the door with post_statement alone, for an app that asks its questions through its search
+# setting (Hanami, 12 December 2026).
+def post_only(mcp, method, params=None, headers=AUTH):
+    message = {"jsonrpc": "2.0", "id": 1, "method": method, **({"params": params} if params is not None else {})}
+    return mcp.client.post("/mcp/post", content=json.dumps(message),
+                           headers={"content-type": "application/json", **headers})
+
+
+def test_the_posting_address_is_not_found_while_the_door_is_off(member_app):
+    assert member_app.client.post("/mcp/post", json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                                  headers=AUTH).status_code == 404
+
+
+def test_the_posting_address_lists_post_statement_alone_in_words_of_its_own(mcp):
+    tools = post_only(mcp, "tools/list").json()["result"]["tools"]
+    assert [tool["name"] for tool in tools] == ["post_statement"]
+    whole = next(tool for tool in door.TOOLS if tool["name"] == "post_statement")
+    assert tools[0]["inputSchema"] == whole["inputSchema"] and set(tools[0]) == set(whole)
+    assert tools[0]["description"] == door.POST_ONLY_DESCRIPTION != whole["description"]
+    assert "Never use it for a question" in tools[0]["description"] and len(json.dumps(tools)) <= 4096
+    # The whole door is as it was.
+    assert mcp.rpc("tools/list").json()["result"]["tools"] == door.TOOLS
+
+
+@pytest.mark.parametrize("name", ["search_records", "open_item", "echo"])
+def test_the_posting_address_runs_no_other_tool(mcp, name):
+    answer = post_only(mcp, "tools/call", {"name": name, "arguments": {"question": "rents"}}).json()
+    assert answer["error"] == {"code": -32602, "message": f"Unknown tool: {name}"} and mcp.calls == []
+
+
+def test_the_posting_address_hands_post_statement_to_the_same_tool(mcp, monkeypatch):
+    seen = []
+    monkeypatch.setattr("app.door.call", lambda member, name, arguments, **kw: seen.append((member, name, arguments))
+                        or "Added to the database. https://record.example/")
+    answer = post_only(mcp, "tools/call", {"name": "post_statement", "arguments": {"text": "Rents doubled."}}).json()
+    assert answer["result"] == {"content": [{"type": "text", "text": "Added to the database. https://record.example/"}],
+                                "isError": False}
+    (member, name, arguments), = seen
+    assert (member.key, member.write, name, arguments) == ("acct:ada", False, "post_statement", {"text": "Rents doubled."})
+
+
+def test_the_posting_address_is_the_same_door_in_every_other_way(mcp):
+    assert post_only(mcp, "ping", headers={}).status_code == 401
+    assert post_only(mcp, "ping", headers={**AUTH, "origin": "https://elsewhere.example"}).status_code == 403
+    assert post_only(mcp, "ping").json() == {"jsonrpc": "2.0", "id": 1, "result": {}}
+    started = post_only(mcp, "initialize", {"protocolVersion": "2025-06-18"}).json()["result"]
+    assert started["protocolVersion"] == "2025-06-18" and started["capabilities"] == {"tools": {}}

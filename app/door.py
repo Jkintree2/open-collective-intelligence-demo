@@ -376,6 +376,11 @@ TOOLS.append({
         "anonymous": {"type": "boolean", "description": "True to post without the person's name."}},
         "required": ["text"]}})
 _RUN["post_statement"] = post_statement
+# What POST /mcp/post says of the tool, where it is the only one and the app asks its questions elsewhere.
+POST_ONLY_DESCRIPTION = ("Post the person's own statement to the Open Collective Intelligence database. Use this when "
+                         "the person states an opinion, a claim or a proposal of their own, or asks to post. Never "
+                         "use it for a question. Fill in the issue, solutions and evidence the statement names. "
+                         "Only the text is required.")
 
 
 def call(member: DoorMember, name: str, arguments: dict, *, site_url: str, request_id: str | None) -> str:

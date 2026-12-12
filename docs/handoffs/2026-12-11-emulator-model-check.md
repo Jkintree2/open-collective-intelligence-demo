@@ -84,6 +84,25 @@ A statement typed with no instruction ("I think the world needs a global carbon 
 
 So with both on, neither model does Ask and Write well together as Hanami v0.36.0 stands: LFM3 Omni loses its written answers, and LFM3-1.7B does not look in the database for a plain question either way.
 
+## Step 5 again: a way for Ask and Write to live together (12 December 2026)
+
+Why the two competed was read from Hanami's own source (its v0.39.0, where nothing that matters here differs from v0.36.0). Every MCP tool call waits for the person's approval, no setting skips or remembers it, and when the form appears the turn ends: the language model gets no turn afterwards to write an answer. Its own web search runs with no approval and hands the results back to the model. And Hanami reads nothing of ours but each tool's name, description and fields: not the door's opening instructions, and no prompts. So in Hanami a question can only be answered through the Search setting, and an MCP tool that reads only gets in its way.
+
+So a third address was built on the branch, `POST /mcp/post`: the same door, listing `post_statement` alone. Hanami was set with Search at the search address and that one address as its only MCP server ("Synced 1 tool(s)"). LFM3 Omni, fresh chat each time:
+
+| Typed | With the tool's usual description | With a sharper description |
+|---|---|---|
+| A plain question | 2 in 2 searched and wrote an answer with links. | 10 in 10 searched. 9 wrote an answer, 1 showed only the links. |
+| "Post this statement to the database: ..." | 5 in 5 opened the form. | 6 in 6 opened the form. |
+| A statement beginning "I think ...", no instruction | 0 in 3 posted. It searched and replied in the chat. | 4 in 4 opened the form. |
+| A statement with no "I think", no instruction (two statements) | 0 in 1 posted. | 0 in 7 posted. Six searched and replied in the chat. One wrote nothing. |
+
+So with the posting address **Ask and Write work together for LFM3 Omni**: a question is answered from the database, and a statement that begins with the instruction is put in the form for approval. The sharper description is the one now on the branch for that address. It reads: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Fill in the issue, solutions and evidence the statement names. Only the text is required." A statement typed with no instruction is still not reliably posted, so the setup steps should say to begin with "Post this statement to the database:".
+
+**What the form held.** For the bike lanes statement, which gives a study, every run filled the form from the statement's own words. For statements that give no evidence the model sometimes wrote some itself: its own reasoning put as evidence, and once a report the statement never named ("IPCC report (2023) ..."). That happened with both descriptions, so it is the model's doing and not the wording's. With the usual description one statement came through as text alone in both its runs. The approval form shows every field before anything is posted, and it is all or nothing: the person cannot change a field there, only approve or not. Whether the door should refuse evidence the statement does not hold, or the setup steps should tell the person to read the form before approving, is for the builder and John.
+
+LFM3-1.7B was not run with the posting address. Asked plainly it does not search (see "Step 2 in full"), and the address changes nothing about that.
+
 ## Gemma 4 E4B: Hanami will not open it
 
 The emulated phone's memory was raised to 10 GB for this, and the two LFM3 files were taken off it for the moment so that the 5.15 GB file fit in its 8 GB of storage. The storage itself was not enlarged.
@@ -101,11 +120,12 @@ Afterwards the Gemma file was taken off the emulated phone, the two LFM3 files a
 
 ## Not done yet
 
-* A way for Ask and Write to live together: for example the search address alone for Ask with the MCP server switched on only to post, or a wording in the door's tool descriptions that keeps a model from taking `search_records` for a question. Untried.
+* The builder's word on the posting address (`POST /mcp/post`), on evidence the model writes itself, and on the search finding things by one shared word.
+* Step 4's third statement for each model, with the form's fields noted.
 * Steps 7 and 8, which wait for John's questions and for the model chosen.
 
 ## Where things are
 
-* The emulated phone's Hanami has both LFM3 models saved, LFM3 Omni its startup default, and Search set to the local search address. Since 12 December the door is no longer added as an MCP server there (Step 2 asks for Search alone), and LFM3-1.7B was the model last loaded.
-* The local test database holds one more statement, on homelessness, posted through the door in this check.
+* The emulated phone's Hanami has both LFM3 models saved, LFM3 Omni its startup default, and Search set to the local search address. Since 12 December its one MCP server is "OCIpost", the posting address with the local test key, and LFM3 Omni was the model last loaded.
+* The local test database holds one more statement, on homelessness, posted through the door in this check. Nothing was approved on 12 December, so nothing more was posted.
 * The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were stopped at the end of each day's runs.
