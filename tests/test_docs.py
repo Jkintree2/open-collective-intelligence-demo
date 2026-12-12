@@ -103,7 +103,7 @@ def test_the_phone_setup_steps_are_plain():
     assert TECHNICAL.search(ours) is None, TECHNICAL.search(ours)
     for words in ("/mcp/search", "/mcp/post", "Phone app key", "Make a key", "Let this key post statements",
                   "Withdraw the key", "Stop this key posting", "Post this statement to the database:",
-                  "Approve", "Reject", "200", "20"):
+                  "Approve", "Reject", "200", "20", door.READ_ONLY, "Set up"):
         assert words in steps, words
     assert str(door.reads_per_key.count) in steps
     for picture in re.findall(r"\]\((phone-setup/[^)]+)\)", steps):

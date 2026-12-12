@@ -28,10 +28,14 @@ These steps were checked with Hanami 0.36.0.
 
 ## 3. Open the language model in Hanami
 
-1. Open Hanami.
-2. Tap **⋮** at the top right, then **Settings**.
-3. Under **ADD GGUF FILES**, tap **Open model from storage** and choose the file you downloaded.
-4. The file now shows under **SAVED MODELS**. Tap **Load** beside it, and then **Set default**, so Hanami opens with it every time.
+1. Open Hanami. Its first screen says **No model loaded**.
+2. Tap **Set up**. This opens Settings.
+3. Scroll down to **ADD GGUF FILES** and tap **Open model from storage**.
+4. Android shows your downloads. Tap the file you downloaded.
+
+Hanami loads it and says **Text model ready · offline** at the top. Under **SAVED MODELS** the file is marked Loaded and Default, so Hanami opens with it every time.
+
+![Hanami's first screen](phone-setup/first-open.png)
 
 ## 4. Make your key on the website
 
@@ -45,13 +49,13 @@ The key lets the app read the database for you. It cannot post until you let it,
 
 ## 5. Tell Hanami where to ask
 
-1. In Hanami, tap **⋮**, then **Settings**, and scroll to **WEB SEARCH**.
+1. Still in Settings, scroll down to **WEB SEARCH**. To come back to Settings later, tap **⋮** at the top right of the chat, then **Settings**.
 2. Tap **SearXNG**.
 3. In the first box, type the website's address with `/mcp/search` on the end: `https://<the website's address>/mcp/search`
 4. In the second box, paste your key.
 5. Tick **Use web search for new questions**.
 6. Tap **Test search**. Hanami answers **Connected**. If it adds that the search returned 0 results, that is fine: its own test word is simply not in the database.
-7. Tap **Save search**.
+7. Tap **Save search**. Hanami answers **Web search saved (SearXNG).**
 
 ![The web search settings](phone-setup/search.png)
 
@@ -61,7 +65,7 @@ The key lets the app read the database for you. It cannot post until you let it,
 2. Scroll down to **MCP Servers** and tap **Add MCP server**.
 3. For the server name, type `OCIpost`.
 4. For the endpoint URL, type the website's address with `/mcp/post` on the end: `https://<the website's address>/mcp/post`
-5. For the Bearer token, paste your key again.
+5. For the Bearer token, paste your key again. This box shows the key in plain letters, so do it where nobody is reading over your shoulder.
 6. Tap **Save**.
 7. Tap **Sync tools**. Hanami answers **Synced 1 tool(s) from OCIpost.**
 8. Tap **Save** at the bottom, then **Back to chat**.
@@ -106,6 +110,14 @@ After you approve, a tick appears beside **MCP tool**. Your statement is now on 
 The form on the phone cannot be changed, only approved or rejected. If it left something out, approve it and complete the statement on the website through **Edit**. If it holds something you did not say, reject it and send the statement again.
 
 Always begin with the words "Post this statement to the database:". Without them Hanami may take your statement for a question and answer it.
+
+## If something does not work
+
+* **Test search says the search test failed, with HTTP 401.** The key is missing or not quite right. Paste it again in the second box. If you no longer have it, make a new key on the website and paste that one in both places.
+* **Test search asks for an HTTPS address.** The first box is empty, or the address does not begin with `https://`.
+* **An answer has no numbered links.** Look under the chat's title for **Web search · local model**. If it is not there, go to Settings and tick **Use web search for new questions**, then **Save search**.
+* **You approved a statement and it was refused.** The website answers "This key can only read. Let it post from My account on the website." Do that, and send the statement again.
+* **Hanami answered your statement and showed no form.** Begin with the words "Post this statement to the database:".
 
 ## Good to know
 

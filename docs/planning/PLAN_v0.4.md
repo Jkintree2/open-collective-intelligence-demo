@@ -544,7 +544,7 @@ Added 11 December 2026. Tasks 10 and 11 try the models on a computer, through th
 - Test: `tests/test_docs.py` (add: plain words, "form" never "card", no dash)
 
 - [x] **Step 1 (12 December 2026, `docs/phone-setup.md`; the pictures are of Hanami's settings, an answer and the approval form, and the install and download steps have none yet):** Write the steps from what Task 6 showed, with a picture of each screen from the emulator: installing Hanami, downloading the model once over Wi-Fi, making a key on My account, entering the address and the key, asking a first question, and switching writing on before a first statement.
-- [ ] **Step 2:** Follow the steps from nothing in a fresh emulator, exactly as written, against the local site. Fix every step that was not enough.
+- [x] **Step 2 (12 December 2026; Hanami's data wiped, steps 3, 5, 6 and the two first tries followed; two steps fixed; the install, the download and making the key on the phone itself were not followed):** Follow the steps from nothing in a fresh emulator, exactly as written, against the local site. Fix every step that was not enough.
 - [ ] **Step 3:** In the emulator, with the model and the settings Task 11A found to work, check Ask (a typed and a spoken question, with the links shown) and Write by both routes: the model fills in the form and the app asks for approval; and the statement sent as written, then completed on the website. Note what the emulator could not show.
 
 ---
