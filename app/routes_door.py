@@ -191,8 +191,9 @@ async def mcp(request: Request) -> Response:
 # call, and gives its language model no turn afterwards, cannot answer a question through search_records
 # (Hanami, 12 December 2026). Such an app asks through GET /mcp/search and is given this address for posting,
 # so its language model has one tool, and no second way to look something up. The tool is described more
-# sharply here: with those words a statement that began "I think" was posted with no instruction, three runs
-# in three, and nine questions in nine still went to the search.
+# sharply here: with those words a statement that began "I think" was posted with no instruction, and every
+# question still went to the search. They also say to take evidence from the statement alone: before they
+# did, a small language model sometimes wrote evidence of its own into the form.
 POST_ONLY = [{**tool, "description": door.POST_ONLY_DESCRIPTION} for tool in door.TOOLS
              if tool["name"] == "post_statement"]
 

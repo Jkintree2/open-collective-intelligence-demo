@@ -97,9 +97,21 @@ So a third address was built on the branch, `POST /mcp/post`: the same door, lis
 | A statement beginning "I think ...", no instruction | 0 in 3 posted. It searched and replied in the chat. | 4 in 4 opened the form. |
 | A statement with no "I think", no instruction (two statements) | 0 in 1 posted. | 0 in 7 posted. Six searched and replied in the chat. One wrote nothing. |
 
-So with the posting address **Ask and Write work together for LFM3 Omni**: a question is answered from the database, and a statement that begins with the instruction is put in the form for approval. The sharper description is the one now on the branch for that address. It reads: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Fill in the issue, solutions and evidence the statement names. Only the text is required." A statement typed with no instruction is still not reliably posted, so the setup steps should say to begin with "Post this statement to the database:".
+So with the posting address **Ask and Write work together for LFM3 Omni**: a question is answered from the database, and a statement that begins with the instruction is put in the form for approval. The sharper description was then given one more sentence, below, and that is the one now on the branch for that address. A statement typed with no instruction is still not reliably posted, so the setup steps should say to begin with "Post this statement to the database:".
 
-**What the form held.** For the bike lanes statement, which gives a study, every run filled the form from the statement's own words. For statements that give no evidence the model sometimes wrote some itself: its own reasoning put as evidence, and once a report the statement never named ("IPCC report (2023) ..."). That happened with both descriptions, so it is the model's doing and not the wording's. With the usual description one statement came through as text alone in both its runs. The approval form shows every field before anything is posted, and it is all or nothing: the person cannot change a field there, only approve or not. Whether the door should refuse evidence the statement does not hold, or the setup steps should tell the person to read the form before approving, is for the builder and John.
+**What the form held.** For the bike lanes statement, which gives a study, every run filled the form from the statement's own words. For statements that give no evidence the model sometimes wrote some itself: its own reasoning put as evidence, and once a report the statement never named ("IPCC report (2023) ..."). That happened with both descriptions, so it is the model's doing and not the wording's. With the usual description one statement came through as text alone in both its runs. The approval form shows every field before anything is posted, and it is all or nothing: the person cannot change a field there, only approve or not.
+
+**Stopping that.** Hanami gives its language model nothing of ours but the tool's description, so the description was given the words for it: "Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add a source, a report or a reason of your own." LFM3 Omni, with those words, three runs each:
+
+| Typed | What the form held |
+|---|---|
+| "Post this statement to the database:" and the carbon tax statement | 3 forms. The text and the issue. No evidence, and the statement gives none. |
+| The same with the school breakfast statement | 3 forms. The text and the issue. No evidence. |
+| The same with the bike lanes statement, which gives a study | 3 forms. The text, the issue and the solution in all three. The study as evidence in 1; left empty in 2. |
+| The carbon tax statement with no instruction | 3 forms, as the first row. |
+| "What can be done about climate change?" | 3 answers written after a search. |
+
+So in 12 forms nothing was written that the statement did not say. The price is a form filled more sparingly: a solution or a piece of evidence the statement does give is sometimes left out. That is the safer side, since a statement posted with less can be completed on the website and one posted with something made up has to be found first. The whole description now reads: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add a source, a report or a reason of your own. Only the text is required." The door itself still takes evidence that is not in the text, as the website's form does: another app, or a person, may give it rightly. The setup steps should still say: read the form before you approve.
 
 LFM3-1.7B was then run once each with the posting address and the sharper description. With the instruction it opened the form 3 times in 3 (bike lanes, the carbon tax, school breakfast), and each form held only what the statement said: no evidence where the statement gave none. The "I think" statement with no instruction was not posted: it replied in the chat. Its way with plain questions is as in "Step 2 in full", and the address changes nothing about that.
 
@@ -120,7 +132,7 @@ Afterwards the Gemma file was taken off the emulated phone, the two LFM3 files a
 
 ## Not done yet
 
-* The builder's word on the posting address (`POST /mcp/post`), on evidence the model writes itself, and on the search finding things by one shared word.
+* The search finding things by one shared word. Left as it is: every rule tried on paper that would have kept "Enforcement of international law" from the football hooligans question would also have kept "Global climate coordination" from the climate question, since each holds half of the words asked. It wants John's own questions (Step 7) before anything is changed.
 * Steps 7 and 8, which wait for John's questions and for the model chosen.
 
 ## Where things are

@@ -104,7 +104,7 @@ POST /mcp/post
 Authorization: Bearer oci_...
 ```
 
-It is the same door in every other way: the same key, the same messages, the same limits, and the same `post_statement`. `tools/list` returns the one tool, and a call to any other is refused as unknown. Here the tool's description says more about when to use it: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Fill in the issue, solutions and evidence the statement names. Only the text is required."
+It is the same door in every other way: the same key, the same messages, the same limits, and the same `post_statement`. `tools/list` returns the one tool, and a call to any other is refused as unknown. Here the tool's description says more about when to use it: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add a source, a report or a reason of your own. Only the text is required."
 
 The setup for such an app is then: its search setting at `GET /mcp/search` for questions, and this address as its one MCP server for posting. What that did in Hanami is in `docs/handoffs/2026-12-11-emulator-model-check.md`.
 

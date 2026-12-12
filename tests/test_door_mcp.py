@@ -286,6 +286,8 @@ def test_the_posting_address_lists_post_statement_alone_in_words_of_its_own(mcp)
     assert tools[0]["inputSchema"] == whole["inputSchema"] and set(tools[0]) == set(whole)
     assert tools[0]["description"] == door.POST_ONLY_DESCRIPTION != whole["description"]
     assert "Never use it for a question" in tools[0]["description"] and len(json.dumps(tools)) <= 4096
+    # 12 December 2026: without these words a small language model wrote evidence of its own into the form.
+    assert "never add a source, a report or a reason of your own" in tools[0]["description"]
     # The whole door is as it was.
     assert mcp.rpc("tools/list").json()["result"]["tools"] == door.TOOLS
 
