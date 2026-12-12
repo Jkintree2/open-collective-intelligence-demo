@@ -72,6 +72,8 @@ Posts a statement in the member's name. It works only after the member has let t
 | `issue` | text | The issue it is about, as a short name. |
 | `solutions` | list of text | Solutions it proposes for that issue. |
 | `evidence` | list of text | Evidence it gives. An item that is a link is kept as the link. |
+
+For `solutions` and `evidence`, one text where a list is asked for is taken as a list of one. A word that only says there is nothing, such as "none" or "n/a", is taken as nothing, in these two and in `issue`. Small language models send both, and a post the person has approved is not refused for it.
 | `anonymous` | true or false | True to post without the person's name. |
 
 With `issue`, `solutions` or `evidence`, the statement is saved with that form, by the same rules as the form on the website. A solution or a piece of evidence needs an issue. If a row cannot be kept, nothing is saved and the answer names the row. With only `text`, the statement is saved as written and its form can be completed on the website.
@@ -104,7 +106,7 @@ POST /mcp/post
 Authorization: Bearer oci_...
 ```
 
-It is the same door in every other way: the same key, the same messages, the same limits, and the same `post_statement`. `tools/list` returns the one tool, and a call to any other is refused as unknown. Here the tool's description says more about when to use it: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add a source, a report or a reason of your own. Only the text is required."
+It is the same door in every other way: the same key, the same messages, the same limits, and the same `post_statement`. `tools/list` returns the one tool, and a call to any other is refused as unknown. Here the tool's description says more about when to use it: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Fill in the issue and the solutions the statement names, in a few words. For evidence, copy what the statement itself cites, such as a study, a report or a link. When it cites nothing, send an empty list: never add a source, a report or a reason of your own. Only the text is required."
 
 The setup for such an app is then: its search setting at `GET /mcp/search` for questions, and this address as its one MCP server for posting. What that did in Hanami is in `docs/handoffs/2026-12-11-emulator-model-check.md`.
 

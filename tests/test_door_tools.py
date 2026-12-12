@@ -303,7 +303,7 @@ def test_anonymous_hides_the_name_and_keeps_the_account(stub_write):
 
 
 @pytest.mark.parametrize("arguments", [{}, {"text": ""}, {"text": "   "}, {"text": 5}, {"text": "x" * (TEXT_MAX + 1)},
-                                       {"text": "ok", "solutions": "not a list"},
+                                       {"text": "ok", "issue": "Housing", "solutions": 5},
                                        {"text": "ok", "evidence": [{"a": 1}]},
                                        {"text": "ok", "issue": ["a list"]},
                                        {"text": "ok", "anonymous": "yes"},
@@ -430,6 +430,34 @@ def test_a_link_the_form_cannot_read_is_named_in_the_refusal(stub_write, link):
     assert str(refused.value) == ("Please give each link in the evidence as a whole address, like "
                                   "https://example.org/page. This one could not be read: " + link)
     assert stub_write.writes == [] and door.posts_per_key.uses == {}
+
+
+# From Hanami, 12 December 2026: a small language model sent evidence as the one word "none", and the post
+# the person had just approved was refused. On a phone there is no second turn to put that right.
+def test_one_text_where_a_list_is_asked_for_is_a_list_of_one(stub_write):
+    post({"text": "Rents doubled.", "issue": "Affordable housing", "solutions": "Build more homes",
+          "evidence": " A city report on rents "})
+    form = stub_write.writes[0][0][5]
+    assert [row["name"] for row in form.solutions] == ["Build more homes"]
+    assert [row["name"] for row in form.evidence] == ["A city report on rents"]
+
+
+@pytest.mark.parametrize("nothing", ["none", "None.", "N/A", " null ", "no evidence", ["none"], ["None", " n/a "], "-"])
+def test_a_word_that_only_says_there_is_nothing_is_nothing(stub_write, nothing):
+    post({"text": "Rents doubled.", "issue": "Affordable housing", "solutions": nothing, "evidence": nothing})
+    form = stub_write.writes[0][0][5]
+    assert form.solutions == [] and form.evidence == []
+
+
+def test_an_issue_that_only_says_there_is_nothing_is_no_issue(stub_write):
+    post({"text": "Rents doubled.", "issue": "None", "evidence": ["none"]})
+    form = stub_write.writes[0][0][5]
+    assert form.issues == [] and form.evidence == []
+
+
+def test_a_name_that_holds_such_a_word_is_still_a_name(stub_write):
+    post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": ["None of the new homes were let"]})
+    assert [row["name"] for row in stub_write.writes[0][0][5].evidence] == ["None of the new homes were let"]
 
 
 def test_a_link_may_be_longer_than_a_name(stub_write):

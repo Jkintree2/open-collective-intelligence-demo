@@ -18,7 +18,7 @@ The pictures are from a test phone, so the address in them is a test address. Yo
 2. In the newest release, tap the file whose name ends in `arm64-v8a.apk`. It is about 65 MB.
 3. Open the file when it has downloaded. Android may ask you to allow your browser to install apps. Allow it, and tap **Install**.
 
-These steps were checked with Hanami 0.36.0.
+These steps were checked with Hanami 0.36.0 and 0.39.0.
 
 ## 2. Download the language model, once, over Wi-Fi
 
@@ -116,7 +116,7 @@ Always begin with the words "Post this statement to the database:". Without them
 * **Test search says the search test failed, with HTTP 401.** The key is missing or not quite right. Paste it again in the second box. If you no longer have it, make a new key on the website and paste that one in both places.
 * **Test search asks for an HTTPS address.** The first box is empty, or the address does not begin with `https://`.
 * **An answer has no numbered links.** Look under the chat's title for **Web search · local model**. If it is not there, go to Settings and tick **Use web search for new questions**, then **Save search**.
-* **You approved a statement and it was refused.** The website answers "This key can only read. Let it post from My account on the website." Do that, and send the statement again.
+* **You approved a statement and it was refused.** Hanami shows the website's reason under **Output**. If it reads "This key can only read. Let it post from My account on the website.", do that, and send the statement again.
 * **Hanami answered your statement and showed no form.** Begin with the words "Post this statement to the database:".
 
 ## Good to know

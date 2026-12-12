@@ -111,7 +111,7 @@ So with the posting address **Ask and Write work together for LFM3 Omni**: a que
 | The carbon tax statement with no instruction | 3 forms, as the first row. |
 | "What can be done about climate change?" | 3 answers written after a search. |
 
-So in 12 forms nothing was written that the statement did not say. The price is a form filled more sparingly: a solution or a piece of evidence the statement does give is sometimes left out. That is the safer side, since a statement posted with less can be completed on the website and one posted with something made up has to be found first. The whole description now reads: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add a source, a report or a reason of your own. Only the text is required." The door itself still takes evidence that is not in the text, as the website's form does: another app, or a person, may give it rightly. The setup steps should still say: read the form before you approve.
+So in 12 forms nothing was written that the statement did not say. The price was a form filled more sparingly: a solution or a piece of evidence the statement does give was often left out. The wording was changed again later the same day for that reason ("The newest Hanami, and the form filled better", below), and the description on the branch is the one given there. At this point it read: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add a source, a report or a reason of your own. Only the text is required." The door itself still takes evidence that is not in the text, as the website's form does: another app, or a person, may give it rightly. The setup steps should still say: read the form before you approve.
 
 LFM3-1.7B was then run once each with the posting address and the sharper description. With the instruction it opened the form 3 times in 3 (bike lanes, the carbon tax, school breakfast), and each form held only what the statement said: no evidence where the statement gave none. The "I think" statement with no instruction was not posted: it replied in the chat. Its way with plain questions is as in "Step 2 in full", and the address changes nothing about that.
 
@@ -123,9 +123,29 @@ LFM3-1.7B was then run once each with the posting address and the sharper descri
 * One statement was sent, approved and posted with the final wording, and found afterwards through the search address. It is in the local test database, on public libraries.
 * "Test search" answers "Connected (125 ms), but search returned 0 results." against the door, because Hanami's own test word is not in the database. The steps say so.
 * Not followed on a screen: installing Hanami from its download page (the emulator got it another way), and downloading the file from Liquid AI's page in a phone's browser. Those two steps are written from each page's own words.
-* Still to do in Task 12: Step 3's spoken question. Task 11A Step 8, the newest Hanami (0.39.0), is also not run: it needs the builder's go for the download.
+* Still to do in Task 12: Step 3's spoken question.
 
 **Followed from nothing (Task 12, Step 2).** Hanami's own data was wiped in the emulator (`pm clear`; the language model files stay in the phone's downloads) and steps 3, 5, 6 and both first tries were followed as written, with the local address in place of the website's and the local test key in place of a new one. Two steps were not enough and are changed: a new Hanami opens on a first screen with "Set up", not on the chat; and choosing the file loads it and makes it the default with no further tap. Everything else held: "Connected", "Web search saved (SearXNG).", "Saved MCP server: OCIpost.", "Synced 1 tool(s) from OCIpost.", a question answered with links in 12 seconds, and a statement on repair cafes put in the form, approved and posted (it is in the local test database). Also read from the screen for the steps' last part: with no key or a wrong one, Test search says "Search test failed: SearXNG returned HTTP 401", and with no address it asks for an HTTPS one. Not seen on a screen: what Hanami shows when a key that may only read is used to post. The steps give the door's own sentence for it. Step 4, making the key, was not done on the phone: the same page was checked in a browser on 12 December.
+
+## The newest Hanami, and the form filled better (12 December 2026, later)
+
+With the builder's go, Hanami 0.39.0 (`Hanami-v0.39.0-arm64-v8a.apk`, 65 MB, from its releases page; its SHA-256 matched the one published beside it) was installed over 0.36.0 in the emulator. This is Task 11A's Step 8.
+
+* **Over the old version, settings kept:** a question was answered from the database with no change.
+* **From nothing** (its data wiped): every label in steps 3, 5 and 6 of `docs/phone-setup.md` is the same as in 0.36.0, and each step did what the steps say.
+* **Asking and posting, LFM3 Omni, three runs each:** two questions answered after a search in 6 of 6; a question on unicorns answered "I couldn't find any mention of unicorns in the database." in 3 of 3; two statements put in the form in 6 of 6.
+
+That run showed what the "own words" sentence had cost. The bike lanes statement names a study, and the form left the evidence empty in all three runs (in 5 of 6 counting the earlier three). John's own measure of a language model is how well it fills the form, so the description was tried twice more, each with the same four statements three times:
+
+| The words about evidence | Evidence the statement cites (two statements) | Statements that cite none (two) |
+|---|---|---|
+| "Take the issue, solutions and evidence from the statement's own words. Leave evidence empty when the statement gives none: never add ..." | kept in 1 of 6 | nothing made up in 12 of 12; often no solution either |
+| "For evidence, give what the statement itself cites ... When it cites nothing, leave evidence empty and add none of your own." | kept in 6 of 6 | the carbon tax statement got made up evidence in 3 of 3, once a named report; the other came with the word "none" as its evidence |
+| "Fill in the issue and the solutions the statement names, in a few words. For evidence, copy what the statement itself cites, such as a study, a report or a link. When it cites nothing, send an empty list: never add a source, a report or a reason of your own." | kept in 6 of 6 | nothing made up in 6 of 6; a solution in 6 of 6 |
+
+The third is on the branch. With it every one of the 12 forms had an issue and a solution. One thing to know: for the carbon tax statement the issue came out as "climate change" and the solution as "Implement a global carbon tax to reduce greenhouse gas emissions and combat climate change", which says a little more than the statement does. A question asked in the same run was still answered from the database, 3 of 3.
+
+**A fault found and fixed on the way.** With the second wording the model sent the evidence as the one word "none", not as a list. The door refused it, after the person had approved: "Please give the issue as text, and the solutions and the evidence as lists of text." On a phone that is a dead end. The door now takes one text as a list of one, and takes a word that only says there is nothing ("none", "n/a" and the like) as nothing. This also showed where Hanami puts a refusal: under "Output" on the form, in the door's own words.
 
 ## Gemma 4 E4B: Hanami will not open it
 

@@ -278,17 +278,31 @@ def _is_link(item: str) -> bool:
     return item.strip().lower().startswith(("http://", "https://"))
 
 
+# What a small language model writes in a field it has nothing for. Taken as nothing, never as a name.
+_NOTHING = frozenset({"none", "n/a", "na", "null", "nil", "nothing", "-", "[]", "no evidence", "no solutions",
+                      "no solution", "none given", "none provided", "not given", "not provided",
+                      "not applicable", "unknown"})
+
+
+def _nothing(text: str) -> bool:
+    return text.strip().strip(".").lower() in _NOTHING
+
+
 def _names(value) -> list[str] | None:
     """A list of short texts from a tool argument, blanks dropped; None when it is anything else. A link may
-    be as long as a link is."""
+    be as long as a link is. One text where a list was asked for is a list of one, and a word that only says
+    there is nothing ("none") is nothing: a small language model sends both (Hanami, 12 December 2026), and
+    a post the person has already approved must not be refused for it."""
     if value is None:
         return []
+    if isinstance(value, str):
+        value = [value]
     if not isinstance(value, list) or len(value) > FORM_ROWS:
         return None
     if any(not isinstance(item, str) or len(item) > (LINK_CHARS if _is_link(item) else FORM_ROW_CHARS)
            for item in value):
         return None
-    return [item.strip() for item in value if item.strip()]
+    return [item.strip() for item in value if item.strip() and not _nothing(item)]
 
 
 def _form(arguments: dict) -> CardPayload:
@@ -298,6 +312,7 @@ def _form(arguments: dict) -> CardPayload:
     if (issue is not None and not isinstance(issue, str)) or solutions is None or evidence is None:
         raise Refused(BAD_FORM)
     issue = (issue or "").strip()[:FORM_ROW_CHARS]
+    issue = "" if _nothing(issue) else issue
     form = CardPayload.model_validate({
         "issues": [{"name": issue}] if issue else [],
         "solutions": [{"name": name, "for_issue": issue or None, "stance": "none"} for name in solutions],
@@ -379,8 +394,9 @@ _RUN["post_statement"] = post_statement
 # What POST /mcp/post says of the tool, where it is the only one and the app asks its questions elsewhere.
 POST_ONLY_DESCRIPTION = ("Post the person's own statement to the Open Collective Intelligence database. Use this when "
                          "the person states an opinion, a claim or a proposal of their own, or asks to post. Never "
-                         "use it for a question. Take the issue, solutions and evidence from the statement's own "
-                         "words. Leave evidence empty when the statement gives none: never add a source, a "
+                         "use it for a question. Fill in the issue and the solutions the statement names, in a "
+                         "few words. For evidence, copy what the statement itself cites, such as a study, a "
+                         "report or a link. When it cites nothing, send an empty list: never add a source, a "
                          "report or a reason of your own. Only the text is required.")
 
 

@@ -288,6 +288,8 @@ def test_the_posting_address_lists_post_statement_alone_in_words_of_its_own(mcp)
     assert "Never use it for a question" in tools[0]["description"] and len(json.dumps(tools)) <= 4096
     # 12 December 2026: without these words a small language model wrote evidence of its own into the form.
     assert "never add a source, a report or a reason of your own" in tools[0]["description"]
+    # and with these it kept the evidence a statement does cite (6 forms in 6, the same day).
+    assert "copy what the statement itself cites" in tools[0]["description"]
     # The whole door is as it was.
     assert mcp.rpc("tools/list").json()["result"]["tools"] == door.TOOLS
 
