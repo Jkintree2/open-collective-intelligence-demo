@@ -92,6 +92,24 @@ def personal(line: str) -> bool:
     return any(hashlib.sha256(phrase.encode()).hexdigest() in PERSONAL for phrase in phrases)
 
 
+def test_the_phone_setup_steps_are_plain():
+    """v0.4 Part 3: the steps a member follows on their own phone. Plain words, "form" and never "card", no
+    dash. The words on Hanami's own buttons and the names of files are given as they are, in bold or as code."""
+    from app import door
+    steps = (ROOT / "docs/phone-setup.md").read_text(encoding="utf-8")
+    assert "\u2013" not in steps and "\u2014" not in steps and " - " not in steps
+    assert "card" not in steps.lower() and "form" in steps
+    ours = re.sub(r"\*\*[^*]+\*\*|`[^`]+`|\(https?://[^)]+\)|https?://\S+", "", steps)
+    assert TECHNICAL.search(ours) is None, TECHNICAL.search(ours)
+    for words in ("/mcp/search", "/mcp/post", "Phone app key", "Make a key", "Let this key post statements",
+                  "Withdraw the key", "Stop this key posting", "Post this statement to the database:",
+                  "Approve", "Reject", "200", "20"):
+        assert words in steps, words
+    assert str(door.reads_per_key.count) in steps
+    for picture in re.findall(r"\]\((phone-setup/[^)]+)\)", steps):
+        assert (ROOT / "docs" / picture).is_file(), picture
+
+
 def test_nothing_published_is_personal_to_the_builder_or_commercial():
     hits = [where for where, line in published_lines() if personal(line) or COMMERCIAL.search(line)]
     assert hits == [], "\n".join(hits)

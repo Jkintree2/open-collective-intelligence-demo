@@ -115,6 +115,16 @@ So in 12 forms nothing was written that the statement did not say. The price is 
 
 LFM3-1.7B was then run once each with the posting address and the sharper description. With the instruction it opened the form 3 times in 3 (bike lanes, the carbon tax, school breakfast), and each form held only what the statement said: no evidence where the statement gave none. The "I think" statement with no instruction was not posted: it replied in the chat. Its way with plain questions is as in "Step 2 in full", and the address changes nothing about that.
 
+## The setup steps, first written (12 December 2026)
+
+`docs/phone-setup.md` now holds the steps a member follows (Task 12, Step 1), written from Hanami's own screens in the emulator, with six pictures in `docs/phone-setup/`. The words are a first writing for John to change. What stands behind them:
+
+* Every label in steps 3, 5, 6 and 7 was read from Hanami 0.36.0's screen on 12 December.
+* One statement was sent, approved and posted with the final wording, and found afterwards through the search address. It is in the local test database, on public libraries.
+* "Test search" answers "Connected (125 ms), but search returned 0 results." against the door, because Hanami's own test word is not in the database. The steps say so.
+* Not followed on a screen: installing Hanami from its download page (the emulator got it another way), and downloading the file from Liquid AI's page in a phone's browser. Those two steps are written from each page's own words.
+* Still to do in Task 12: Step 2, following the steps from nothing in a fresh emulator, and Step 3's spoken question. Task 11A Step 8, the newest Hanami (0.39.0), is also not run: it needs the builder's go for the download.
+
 ## Gemma 4 E4B: Hanami will not open it
 
 The emulated phone's memory was raised to 10 GB for this, and the two LFM3 files were taken off it for the moment so that the 5.15 GB file fit in its 8 GB of storage. The storage itself was not enlarged.
@@ -138,5 +148,5 @@ Afterwards the Gemma file was taken off the emulated phone, the two LFM3 files a
 ## Where things are
 
 * The emulated phone's Hanami has both LFM3 models saved, LFM3 Omni its startup default, and Search set to the local search address. Since 12 December its one MCP server is "OCIpost", the posting address with the local test key, and LFM3-1.7B was the model last loaded (LFM3 Omni is still the one it starts with).
-* The local test database holds one more statement, on homelessness, posted through the door in this check. Nothing was approved on 12 December, so nothing more was posted.
+* The local test database holds two more statements posted through the door in this check: one on homelessness, and one on public libraries from 12 December.
 * The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were stopped at the end of each day's runs.
