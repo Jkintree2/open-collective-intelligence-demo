@@ -128,6 +128,12 @@ class DailyLimit:
             self.used += 1
             return True
 
+    def give_back(self) -> None:
+        """Undo the last use, for one refused or failed further on (the door's posts, v0.4)."""
+        with self.lock:
+            if self.used:
+                self.used -= 1
+
 
 reading_limit = DailyLimit()
 

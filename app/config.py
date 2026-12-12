@@ -73,6 +73,9 @@ class Settings:
     # shows it only to the members whose emails are in HOME_PREVIEW, "on" to every signed-in member.
     home_enabled: str = "off"
     home_preview: tuple[str, ...] = ()
+    # v0.4, the door for phone apps (POST /mcp and the key on My account): off unless DOOR_ENABLED is set, and
+    # never on without accounts, since a key belongs to a member.
+    door_enabled: bool = False
 
     @property
     def is_local(self) -> bool:
@@ -158,6 +161,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         about_enabled=_on(env, "ABOUT_ENABLED"),
         home_enabled=_mode(env, "HOME_ENABLED"),
         home_preview=_emails(env, "HOME_PREVIEW"),
+        door_enabled=_on(env, "DOOR_ENABLED") and accounts_enabled,
     )
 
 

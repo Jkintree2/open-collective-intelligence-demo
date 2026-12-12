@@ -1414,3 +1414,36 @@ Since John's email of 9 November 2026 ("the Ask box further down the issue, solu
 ### With `ASK_ENABLED` off (not client facing)
 
 Home only posts. The sentence, the label and the button are the Write page's, nothing mentions asking, and "Recent posts" and My posts hold statements only.
+
+### My account: Phone app key (v0.4, 10 December 2026)
+
+Shown only with `DOOR_ENABLED` set (not client-facing), which waits for John's yes on the wording below; unset, My account is as it was and the three addresses under `/account/key` answer not found. It is the last section of My account. **Client-facing**:
+
+> **Phone app key**
+> A key lets an app on your phone read the database for you. It can only read until you let it post.
+
+With no key:
+
+> [ Make a key ]
+
+Right after making one, on that page only:
+
+> This is your key. Copy it into the app now. It will not be shown again.
+> {the key}
+
+With a key:
+
+> You made a key on {9 December 2026}.
+> [ Make a new key ]
+> A new key stops the old one working.
+> [ Withdraw the key ]
+
+Then one of the two, with its button:
+
+> This key can only read.
+> [ Let this key post statements ]
+
+> This key can post statements as you.
+> [ Stop this key posting ]
+
+Not client-facing: the key is drawn by the page its own post returns and by no other, so it is never in an address or a redirect. Only its hash is kept. Making a new key switches posting off again. A member has one key at most.

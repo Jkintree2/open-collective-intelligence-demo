@@ -20,6 +20,11 @@ def loggable_path(path: str) -> str:
     return path
 
 
+# Said by the write page and, since v0.4, by the door for phone apps (door.py cannot import main).
+TOO_LONG = "That is longer than this demo can read at once. Please shorten it to a few paragraphs."
+WAIT_BEFORE_POSTING = "Please wait a moment before posting again."
+
+
 def page(request: Request, name: str, context: dict | None = None, *, status_code: int = 200,
          private: bool = False) -> Response:
     from app.main import templates

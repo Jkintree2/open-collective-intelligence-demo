@@ -4,11 +4,14 @@ One line per file: what lives where. Read the line for a file before changing it
 
 ```
 app/main.py        FastAPI app, page routes, lifespan (driver open/close, non-fatal connectivity check), request-id middleware (emailed links cut from the log through pages.loggable_path), HeadAsGet (a HEAD request runs its GET route and goes back without the body, as UptimeRobot's free monitors check with HEAD), the CrossSite handler, error and asleep pages; include_routers() adds every app/routes_*.py router; the switches() template global reads Phase 3's switches when a page is drawn
-app/config.py      settings from environment variables; refuses to start without DEMO_PASSPHRASE, SECRET_KEY, ADMIN_TOKEN, NEO4J_*, and SITE_URL (https, or http on this machine with APP_ENV=local) when ACCOUNTS_ENABLED is true; SITE_NAME and SITE_SENTENCE have defaults; MAIL_FROM, GMAIL_* and MAIL_CONSOLE for email; Phase 3's four switches (ASK_ENABLED, FOLLOW_UPS_ENABLED, PLACES_ENABLED, ABOUT_ENABLED), all off by default; the sentence at the top of the write page is fixed here (SITE_SENTENCE, no longer read from Render); v0.3's HOME_ENABLED (off, preview or on, anything else off) and HOME_PREVIEW (the members who see Home in preview)
+app/config.py      settings from environment variables; refuses to start without DEMO_PASSPHRASE, SECRET_KEY, ADMIN_TOKEN, NEO4J_*, and SITE_URL (https, or http on this machine with APP_ENV=local) when ACCOUNTS_ENABLED is true; SITE_NAME and SITE_SENTENCE have defaults; MAIL_FROM, GMAIL_* and MAIL_CONSOLE for email; Phase 3's four switches (ASK_ENABLED, FOLLOW_UPS_ENABLED, PLACES_ENABLED, ABOUT_ENABLED), all off by default; the sentence at the top of the write page is fixed here (SITE_SENTENCE, no longer read from Render); v0.3's HOME_ENABLED (off, preview or on, anything else off) and HOME_PREVIEW (the members who see Home in preview); v0.4's DOOR_ENABLED (the door for phone apps; never on without accounts)
 app/auth.py        passphrase cookie (signed, 30 days, embeds a hash of the passphrase), admin HTTP basic auth and form tokens, in-process limits (MinuteBucket, KeyedLimit, DailyLimit, PostSpacing)
+app/door.py        v0.4: the door's tools as plain functions (TOOLS, call(), DoorMember, Refused, UnknownTool, SERVER_INSTRUCTIONS): search_records, open_item and post_statement, with the door's own daily limits; no Cypher, no HTTP, and no call to a language model
+app/door_search.py v0.4: the door's finds as search results for a phone app's own search setting (results(): up to five, each proposed solution first, then the item, then its statements); one read for the key; no Cypher, no HTTP, and no call to a language model
+app/door_keys.py   v0.4: the key a phone app holds: new_key(), key_hash() (SHA-256, the only form kept), bearer() reads one from an Authorization header; no I/O
 app/accounts.py    emails, scrypt passwords (two at a time), link secrets and lifetimes, the member cookie, person_name(), entry_state(), every account limiter (sign in, entering, forgot per minute, the per address link limit); no I/O
 app/members.py     who is reading: Member, current_member, member_key, require_access, require_member, require_same_origin and CrossSite, wants_json, member cookies, safe_next, posting_identity
-app/pages.py       page() and link_problem() for router modules; loggable_path() for the request log; WRITE_NOTICES and write_notice() for the write page
+app/pages.py       page() and link_problem() for router modules; loggable_path() for the request log; WRITE_NOTICES and write_notice() for the write page; TOO_LONG and WAIT_BEFORE_POSTING, said by the write page and by the door
 app/mailer.py      send(): Gmail API with the send permission only, over httpx (MAIL_CONSOLE prints instead, locally); last_mail_error for the back room
 app/emails.py      the invitation, first account, password and change of email emails, word for word from 04_interface.md
 app/graph.py       constraints and full-text indexes, the 0.1 Cypher as constants (Q1, Q3 and Q10 revised for Phase 1; the one-stance statement and ranked Q4 beside the 0.1 ones, chosen by ACCOUNTS_ENABLED), merge_post(), group_issues(), read queries
@@ -18,6 +21,7 @@ app/graph_backup.py admin deletion, export and restore transactions; no Cypher
 app/graph_accounts.py account Cypher (Q12 to Q22)
 app/graph_stances.py one stance per person and solution (Q23); the member's own stances for the form (Q58)
 app/graph_own_posts.py own posts: Q24, Q25 and the feed's yes or no flags (Q7)
+app/graph_door.py  v0.4: the key a member's phone app holds, kept as a hash on their Person (Q62 to Q66): member_by_key, set_key, withdraw_key, set_write, key_state; never returns admin
 app/graph_search.py keyword search (Q26, Q27)
 app/graph_tidy.py  move, rename, merge and their change record (Q28 to Q32)
 app/graph_evidence.py Phase 2: statements 5 and 5b with the check and source facts (5b also carries `answers`, issue 29), one post's stored readings (Q35) and statements answering a page (Q35b), and the issue page's source confidence read (Q39)
@@ -35,6 +39,7 @@ app/routes_stances.py  approve and oppose on the issue page, and since GitHub is
 app/routes_own_posts.py editing (with or without JavaScript, the card built from the post's current edges) and deleting one's own post
 app/routes_tidy.py     rename, move and merge an issue; /changes
 app/routes_admin_people.py the back room's People section (/admin/people)
+app/routes_door.py     v0.4, behind DOOR_ENABLED: My account's "Phone app key" posts (/account/key, /account/key/withdraw, /account/key/write; the new key is drawn once by the page its own post returns) POST /mcp, the door for phone apps, POST /mcp/post, the same door with post_statement alone, and GET /mcp/search, the same finds for an app's search setting; every other method on these is not found while the door is off
 app/routes_email.py    X2: change one's email (/account/email, /email/{link}), only with EMAIL_CHANGE_ENABLED; every earlier address kept with its date
 app/routes_evidence.py Phase 2: POST /api/check-evidence (behind EVIDENCE_CHECK_ENABLED; per person and site limits, cached links free); read_link() adds the arXiv full paper read, the PDF with no text, and YouTube captions or a pasted transcript (read afresh, never kept)
 app/routes_ask.py  Phase 3: /ask and the issue page's ask box, with or without JavaScript (behind ASK_ENABLED; require_access, same origin, 30 a person and 300 for the site a day); since 30 October /ask/answers/<id>, a kept answer shown while the posts it cites are as they were; since GitHub issue 55 a kept source never holds its page (so a revert of issue 55 still reads it), which is worked out again from its kind and name when shown; since 13 November 2026 a question an issue's, solution's or piece of evidence's page cannot answer is put to the whole database in the time the page still waits (_widen), counted once and kept as a whole-database question
@@ -78,6 +83,8 @@ scripts/restore.py loads an admin export into an empty database
 scripts/smoke.py   read-only checks on the deployed site after each deploy (GET and HEAD only; the served scripts and style match --ref; HEAD /health and HEAD / as UptimeRobot's free monitors send them; OCI_SMOKE_COOKIE adds the signed-in pages)
 tests/             offline by default (no network, no database); conftest.py (live_graph, member_app), page_harness.js (the fake page every *.cjs test drives); test_live_*.py are marked live and run only against the disposable Neo4j on port 7688; test_wording.py (John, 28 October: no page or page script says "the record"); extraction_cases.json, check_cases.json, ask_cases.json and follow_up_cases.json (Phase 3), fixtures/ (ask_record.json, Phase 3; pages_before_phase3/, the pages as drawn before Phase 3, which test_phase3_switches.py holds every page to with all four switches off)
 docs/operators-guide.md   client-facing guide for John
+docs/phone-setup.md       client-facing steps for a member: Hanami on an Android phone, asking and posting through the door
+docs/phone-setup/         the pictures for those steps, taken in the emulator
 docs/planning/     copies of the planning documents
 render.yaml        Render blueprint; SECRET_KEY and ADMIN_TOKEN are generateValue: true
 ```

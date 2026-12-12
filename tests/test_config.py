@@ -102,3 +102,11 @@ def test_site_url_is_not_checked_with_accounts_off():
     from app.config import load_settings
     env = _accounts_env("http://record.example", ACCOUNTS_ENABLED="false")
     assert load_settings(env).site_url == "http://record.example"
+
+
+def test_the_door_is_off_unless_set_and_never_on_without_accounts():
+    assert load_settings(FULL).door_enabled is False
+    assert load_settings({**FULL, "DOOR_ENABLED": "true"}).door_enabled is False
+    on = {**FULL, "DOOR_ENABLED": "true", "ACCOUNTS_ENABLED": "true", "SITE_URL": "https://x.example"}
+    assert load_settings(on).door_enabled is True
+    assert load_settings({**on, "DOOR_ENABLED": "no"}).door_enabled is False

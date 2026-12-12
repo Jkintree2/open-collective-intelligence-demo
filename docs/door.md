@@ -1,0 +1,141 @@
+# The door for phone apps
+
+This page is for a developer who wants to connect an app, or a small language model running on a phone or a computer, to the site. It describes one address, one key and three tools, and a second address for apps that search. It was added in v0.4 (December 2026).
+
+## What it is
+
+The site answers the Model Context Protocol (MCP) at one address:
+
+```
+POST https://<the site>/mcp
+```
+
+It speaks the Streamable HTTP transport as plain JSON. Every answer is one JSON body. The site opens no event stream, issues no session id and keeps nothing between calls, so each request stands alone. `GET /mcp` answers 405.
+
+Protocol versions served: `2025-03-26`, `2025-06-18` and `2025-11-25`. `initialize` answers with the version the app asks for when it is one of these, and with `2025-11-25` otherwise. A request that sends an `MCP-Protocol-Version` header naming any other version is refused with 400.
+
+The door exists only while `DOOR_ENABLED` is set for the site. Unset, the address answers 404.
+
+**Nothing is sent to a language model.** The door reads the database and returns text. The app's own language model writes the answer.
+
+## The key
+
+Each member makes their own key on the website, on My account, under "Phone app key". The key is shown once. The site keeps only a hash of it.
+
+Send it with every request:
+
+```
+Authorization: Bearer oci_...
+```
+
+* A new key can only read. The member switches posting on, and off again, on My account.
+* "Make a new key" stops the old one working. "Withdraw the key" stops it with no replacement.
+* A key that is missing, wrong, withdrawn or replaced gets 401 at once, with `WWW-Authenticate: Bearer`.
+* A key never carries administrator rights, whoever made it.
+* A request with an `Origin` header from another site gets 403. An app that is not a web page sends none.
+* A request body over 64 KB gets 413.
+* After 30 tries in a minute with keys that open nothing, from all callers together, a key that has not worked since the site last started gets 429 with `Retry-After: 60` and is not looked up. A key that has worked keeps working. The count empties as the minute passes.
+* When the database cannot be read, both addresses answer 503 with `Retry-After: 60` and an empty body, never the website's own page.
+* With the door switched off, every address here answers 404 to every method.
+
+## The three tools
+
+`tools/list` returns these three. Each returns one item of text.
+
+### `search_records`
+
+Finds issues, solutions, evidence and statements that match a question.
+
+| Argument | Type | |
+|---|---|---|
+| `question` | text | Required. The question in plain words. |
+
+It returns up to 8 names, grouped under `Issues:`, `Solutions:` and `Evidence:`, each with a link to its page, then up to 5 statements under `Statements:`, each with its writer, its date, its first 200 characters and a link to the issue it is about. A statement posted anonymously says "Anonymous". The whole answer is at most 3,000 characters. When nothing matches it says "Nothing in the database matches that question."
+
+### `open_item`
+
+Opens one issue, solution or piece of evidence.
+
+| Argument | Type | |
+|---|---|---|
+| `link` | text | Required. A link that `search_records` returned. |
+
+It returns what the site holds on that item as one compact JSON object, at most 4,000 characters, in the shape the site's own Ask reads: `issues`, `solutions` (each with `approved_by` and `opposed_by`), `evidence` (each with its `link` and what it supports or refutes) and `posts` (each with `by`, `date` and `text`; an anonymous one is by "Anonymous"). When more exists than fits, it says how many were left out (`left_out` for statements, and `left_out_to_fit` for evidence and solutions). Only links to this site's own issue, solution and evidence pages are read.
+
+### `post_statement`
+
+Posts a statement in the member's name. It works only after the member has let the key post.
+
+| Argument | Type | |
+|---|---|---|
+| `text` | text | Required. The statement as the person wrote it, at most 4,000 characters. |
+| `issue` | text | The issue it is about, as a short name. |
+| `solutions` | list of text | Solutions it proposes for that issue. |
+| `evidence` | list of text | Evidence it gives. An item that is a link is kept as the link. |
+
+For `solutions` and `evidence`, one text where a list is asked for is taken as a list of one. A word that only says there is nothing, such as "none" or "n/a", is taken as nothing, in these two and in `issue`. Small language models send both, and a post the person has approved is not refused for it.
+| `anonymous` | true or false | True to post without the person's name. |
+
+With `issue`, `solutions` or `evidence`, the statement is saved with that form, by the same rules as the form on the website. A solution or a piece of evidence needs an issue. If a row cannot be kept, nothing is saved and the answer names the row. With only `text`, the statement is saved as written and its form can be completed on the website.
+
+The answer is "Added to the database." with a link. The statement appears on the site like any other, and its writer can edit or delete it there.
+
+## The search address
+
+Some phone apps give their language model what the app's own search setting returns, and show what a tool returns only to the person. Hanami was one, in December 2026. For those apps the door's finds are also at a second address, in the shape such a setting reads from a SearXNG instance:
+
+```
+GET https://<the site>/mcp/search?q=<the question>
+Authorization: Bearer <the key>
+```
+
+The answer is `{"query": ..., "results": [...]}` with at most five results, each with a `title`, a `content` of up to 500 characters and a `url` on this site. Any other parameter, `format=json` included, is ignored. It only reads: posting stays with `post_statement`.
+
+The results are in a fixed order, and the order matters. Each solution proposed for the issue found comes first, with how many approve and oppose it and the statement that proposed it. Then the issue itself, then statements about it. A small language model given the issue first searched again and again and wrote nothing. Given the solutions first, each worded as a full sentence that names the site and the solution, it wrote its answer after one search. The words count as much as the order: the same order with shorter titles left four answers in ten empty. Change them only with a real model to hand.
+
+When nothing matches, the list is empty. A result that said so in words was tried, and the model searched on until its app cut it off and showed nothing. With an empty list it most often says it found nothing, sometimes answers from what it knows itself, and sometimes still shows nothing.
+
+A search counts as one read for the key. Over a limit the address answers 429, with no key 401, and when something breaks 503, each with an empty list where there is a body. The question is in the address, so the site logs the path only and never the question.
+
+## The posting address
+
+Such an app also asks the person to approve every tool call and gives its language model no turn afterwards. So a question sent to `search_records` there stops at the approval and no answer is written. Hanami v0.36.0 to v0.39.0 works this way. For those apps the door has a third address that lists `post_statement` alone:
+
+```
+POST /mcp/post
+Authorization: Bearer oci_...
+```
+
+It is the same door in every other way: the same key, the same messages, the same limits, and the same `post_statement`. `tools/list` returns the one tool, and a call to any other is refused as unknown. Here the tool's description says more about when to use it: "Post the person's own statement to the Open Collective Intelligence database. Use this when the person states an opinion, a claim or a proposal of their own, or asks to post. Never use it for a question. Fill in the issue and the solutions the statement names, in a few words. For evidence, copy what the statement itself cites, such as a study, a report or a link. When it cites nothing, send an empty list: never add a source, a report or a reason of your own. Only the text is required."
+
+The setup for such an app is then: its search setting at `GET /mcp/search` for questions, and this address as its one MCP server for posting. What that did in Hanami is in `docs/handoffs/2026-12-11-emulator-model-check.md`.
+
+## Limits
+
+* Each key: 200 finds and opens a day, taken together, and 20 posts a day.
+* Posts by one member are at least 20 seconds apart, counted together with posts made on the website.
+* All keys together: 2,000 calls a day.
+
+Over a limit, the tool answers "This key has reached today's limit. Please try again tomorrow." or "Please wait a moment before posting again."
+
+A link in `evidence` may be up to 2,000 characters long; every other item up to 300. A link the site cannot read as a whole address is refused by name: "Please give each link in the evidence as a whole address, like https://example.org/page. This one could not be read: " and then the link.
+
+## Errors
+
+A tool call that cannot be carried out is still a normal result, with `isError` set to true and one plain sentence as its text, so the app's language model can read it and try again. An unknown tool, or a call with no name, is a JSON-RPC error with code -32602. An unknown method is -32601.
+
+## Trying it
+
+With the MCP Inspector, choose the Streamable HTTP transport, enter the address ending in `/mcp`, and add the header `Authorization` with the value `Bearer` followed by a space and the key.
+
+With curl:
+
+```
+curl -s https://<the site>/mcp \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_records","arguments":{"question":"affordable housing"}}}'
+```
+
+## For whoever changes it
+
+The protocol is written by hand in `app/routes_door.py`, with no added library. The tools are plain functions in `app/door.py`. Keys are in `app/door_keys.py` and `app/graph_door.py`. The search address's results are made in `app/door_search.py`. The tests are `tests/test_door_*.py` and `tests/test_live_door.py`. A phone app may show only a few tools and a small budget for their definitions, so a test keeps the three definitions together under 4,096 bytes.
