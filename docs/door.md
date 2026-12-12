@@ -34,6 +34,9 @@ Authorization: Bearer oci_...
 * A key never carries administrator rights, whoever made it.
 * A request with an `Origin` header from another site gets 403. An app that is not a web page sends none.
 * A request body over 64 KB gets 413.
+* After 30 tries in a minute with keys that open nothing, from all callers together, a key that has not worked since the site last started gets 429 with `Retry-After: 60` and is not looked up. A key that has worked keeps working. The count empties as the minute passes.
+* When the database cannot be read, both addresses answer 503 with `Retry-After: 60` and an empty body, never the website's own page.
+* With the door switched off, every address here answers 404 to every method.
 
 ## The three tools
 
@@ -99,6 +102,8 @@ A search counts as one read for the key. Over a limit the address answers 429, w
 * All keys together: 2,000 calls a day.
 
 Over a limit, the tool answers "This key has reached today's limit. Please try again tomorrow." or "Please wait a moment before posting again."
+
+A link in `evidence` may be up to 2,000 characters long; every other item up to 300. A link the site cannot read as a whole address is refused by name: "Please give each link in the evidence as a whole address, like https://example.org/page. This one could not be read: " and then the link.
 
 ## Errors
 

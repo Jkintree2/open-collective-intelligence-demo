@@ -85,6 +85,35 @@ def _origin_ok(request: Request) -> bool:
     return bool(host) and host in (request.url.netloc, urlsplit(site_url or "").netloc)
 
 
+# Who is calling. No key, or one that opens nothing, is 401. Too many wrong keys lately is 429, and a database
+# that cannot be read is 503: each with an empty body, never the website's own page, since an app reads this.
+_REFUSED = {401: {"WWW-Authenticate": "Bearer"}, 429: {"Retry-After": "60"}, 503: {"Retry-After": "60"}}
+
+
+def _caller(request: Request) -> tuple[door.DoorMember | None, int]:
+    """(the member the request's key belongs to, 0), or (None, the status that refuses it)."""
+    key = door_keys.bearer(request.headers.get("authorization"))
+    if not key:
+        return None, 401
+    key_hash = door_keys.key_hash(key)
+    if door.wrong_keys.closed_to(key_hash):
+        return None, 429
+    try:
+        row = graph_door.member_by_key(key_hash)
+    except Exception as exc:  # the database asleep or unreachable
+        log.error(json.dumps({"event": "door_error", "request_id": getattr(request.state, "request_id", None),
+                              "tool": "key", "error": type(exc).__name__}))
+        return None, 503
+    door.wrong_keys.note(key_hash, row is not None)
+    if row is None:
+        return None, 401
+    return door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"])), 0
+
+
+def _refusal(status_code: int) -> Response:
+    return Response(status_code=status_code, headers=_REFUSED[status_code])
+
+
 def _tool_call(message_id, params, member: door.DoorMember, request: Request) -> dict:
     name = params.get("name") if isinstance(params, dict) else None
     arguments = params.get("arguments", {}) if isinstance(params, dict) else None
@@ -154,10 +183,9 @@ def _answer_all(body, member: door.DoorMember, request: Request) -> Response:
 async def mcp(request: Request) -> Response:
     if not _origin_ok(request):
         return _json(_error(None, INVALID_REQUEST, "This address is not for pages on other sites."), 403)
-    key = door_keys.bearer(request.headers.get("authorization"))
-    row = await run_in_threadpool(graph_door.member_by_key, door_keys.key_hash(key)) if key else None
-    if row is None:  # before the body is read: a caller with no working key costs the site nothing more
-        return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    member, refused = await run_in_threadpool(_caller, request)
+    if member is None:  # before the body is read: a caller with no working key costs the site nothing more
+        return _refusal(refused)
     version = request.headers.get("mcp-protocol-version")
     if version is not None and version not in PROTOCOL_VERSIONS:
         return _json(_error(None, INVALID_REQUEST, "Unsupported MCP-Protocol-Version."), 400)
@@ -173,7 +201,6 @@ async def mcp(request: Request) -> Response:
         body = json.loads(raw)
     except (ValueError, RecursionError):  # not JSON, or nested too deep to read
         return _json(_error(None, PARSE_ERROR, "The body is not JSON."), 400)
-    member = door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"]))
     return await run_in_threadpool(_answer_all, body, member, request)
 
 
@@ -190,12 +217,10 @@ def _found(query: str, results: list, status_code: int = 200) -> Response:
 def mcp_search(request: Request, q: str = "") -> Response:
     if not _origin_ok(request):
         return Response(status_code=403)
-    key = door_keys.bearer(request.headers.get("authorization"))
-    row = graph_door.member_by_key(door_keys.key_hash(key)) if key else None
-    if row is None:
-        return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    member, refused = _caller(request)
+    if member is None:
+        return _refusal(refused)
     question = q[:door_search.QUESTION_CHARS]
-    member = door.DoorMember(key=row["key"], name=row["name"], write=bool(row["write"]))
     request_id = getattr(request.state, "request_id", None)
     started, status_code, results = time.perf_counter(), 200, []
     try:
@@ -212,3 +237,23 @@ def mcp_search(request: Request, q: str = "") -> Response:
                          "refused": status_code != 200, "results": len(results),
                          "ms": round((time.perf_counter() - started) * 1000)}))
     return _found(question, results, status_code)
+
+
+# Any other method on the door's addresses. Without these the site would answer "method not allowed" for them
+# with the door off, and so show addresses that are not there: off they are not found, on they name the method.
+_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+
+
+def _only(path: str, allowed: str) -> None:
+    def other_method() -> Response:
+        return Response(status_code=405, headers={"Allow": allowed})
+
+    # The account's addresses keep the site's own check on every writing method, as every write route does.
+    checks = KEY_POST if path.startswith("/account/") else [Depends(door_on)]
+    router.add_api_route(path, other_method, methods=[method for method in _METHODS if method != allowed],
+                         dependencies=checks, include_in_schema=False)
+
+
+for _path, _allowed in (("/account/key", "POST"), ("/account/key/withdraw", "POST"), ("/account/key/write", "POST"),
+                        ("/mcp", "POST"), ("/mcp/search", "GET")):
+    _only(_path, _allowed)

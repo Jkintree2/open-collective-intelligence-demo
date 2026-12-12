@@ -209,3 +209,58 @@ def test_the_real_door_refuses_a_tool_it_does_not_have():
 def test_a_body_nested_too_deep_to_read_is_a_parse_error_and_never_a_500(mcp):
     answer = mcp.post(None, raw="[" * 30000)
     assert answer.status_code == 400 and answer.json()["error"]["code"] == -32700
+
+
+# Branch check, 12 December 2026.
+@pytest.mark.parametrize("method, path", [("GET", "/mcp"), ("DELETE", "/mcp"), ("PUT", "/mcp"), ("OPTIONS", "/mcp"),
+                                          ("POST", "/mcp/search"), ("GET", "/account/key"),
+                                          ("GET", "/account/key/withdraw"), ("GET", "/account/key/write")])
+def test_no_other_method_shows_the_door_while_it_is_off(member_app, switch, method, path):
+    off = member_app.client.request(method, path, headers=AUTH)
+    assert off.status_code == 404 and "allow" not in off.headers
+    switch(door_enabled=True)
+    on = member_app.client.request(method, path, headers=AUTH)
+    assert on.status_code == 405 and on.headers["allow"] == ("GET" if path == "/mcp/search" else "POST")
+
+
+@pytest.mark.parametrize("path, send", [("/mcp", "post"), ("/mcp/search?q=housing", "get")])
+def test_a_database_that_cannot_be_read_answers_the_app_and_not_with_a_page(mcp, monkeypatch, caplog, path, send):
+    def asleep(key_hash):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr("app.graph_door.member_by_key", asleep)
+    with caplog.at_level(logging.ERROR, logger="oci"):
+        answer = getattr(mcp.client, send)(path, headers=AUTH)
+    assert answer.status_code == 503 and answer.headers["retry-after"] == "60" and answer.content == b""
+    assert "secret detail" not in caplog.text and KEY not in caplog.text
+    assert door.wrong_keys.times == []  # not a wrong key: nothing is counted against anyone
+
+
+def test_a_flood_of_wrong_keys_stops_reading_the_database(mcp, monkeypatch):
+    monkeypatch.setattr(door, "wrong_keys", door.WrongKeys(count=3))
+    looked_up = []
+    members = dict(mcp.members)
+    monkeypatch.setattr("app.graph_door.member_by_key", lambda key_hash: looked_up.append(key_hash) or members.get(key_hash))
+    assert mcp.rpc("ping").status_code == 200  # a key that works, before the flood
+    for number in range(3):
+        assert mcp.rpc("ping", headers={"authorization": f"Bearer oci_wrong{number}"}).status_code == 401
+    assert len(looked_up) == 4
+    refused = mcp.rpc("ping", headers={"authorization": "Bearer oci_another"})
+    assert refused.status_code == 429 and refused.headers["retry-after"] == "60" and refused.content == b""
+    assert mcp.client.get("/mcp/search?q=housing", headers={"authorization": "Bearer oci_another"}).status_code == 429
+    assert len(looked_up) == 4  # the two refused were not looked up
+    assert mcp.rpc("ping").status_code == 200  # the key that worked before still does
+    assert mcp.rpc("ping", headers={}).status_code == 401  # no key is still only "no key"
+
+
+def test_wrong_keys_are_forgotten_after_their_minute_and_a_withdrawn_key_is_not_remembered():
+    wrong = door.WrongKeys(count=2, period=60)
+    wrong.note("a", False, now=0)
+    wrong.note("b", False, now=1)
+    assert wrong.closed_to("c", now=2) and not wrong.closed_to("c", now=61.5)
+    wrong.note("good", True)
+    wrong.note("x", False, now=100)
+    wrong.note("y", False, now=100)
+    assert not wrong.closed_to("good", now=101)
+    wrong.note("good", False, now=101)  # withdrawn since: it opens nothing now
+    assert wrong.closed_to("good", now=102)

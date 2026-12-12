@@ -4,6 +4,8 @@ No Cypher and no HTTP: routes_door.py speaks the protocol and hands each tool ca
 calls a language model, so nothing a member asks through the door is sent to one.
 """
 import json
+import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import quote, unquote, urlsplit
@@ -67,6 +69,37 @@ def take_read(member_key: str) -> None:
         reads_per_key.give_back(member_key)
         raise Refused(LIMIT_REACHED)
 
+
+class WrongKeys:
+    """Tries with a key that opens nothing, all callers together. Every try with a key reads the database
+    before anything else, so past `count` wrong ones in `period` seconds only a key that has worked since this
+    process started is still looked up, and any other is refused unread. A flood of wrong keys then costs the
+    database nothing, and an app already in use keeps working through it."""
+
+    def __init__(self, count: int = 30, period: float = 60.0, remembered: int = 5000) -> None:
+        self.count, self.period, self.remembered = count, period, remembered
+        self.times: list[float] = []
+        self.worked: set[str] = set()
+        self._lock = threading.Lock()
+
+    def closed_to(self, key_hash: str, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            self.times = [then for then in self.times if now - then < self.period]
+            return len(self.times) >= self.count and key_hash not in self.worked
+
+    def note(self, key_hash: str, worked: bool, now: float | None = None) -> None:
+        with self._lock:
+            if not worked:
+                self.worked.discard(key_hash)  # a key withdrawn since
+                self.times.append(time.monotonic() if now is None else now)
+            elif key_hash not in self.worked:
+                if len(self.worked) >= self.remembered:
+                    self.worked.clear()
+                self.worked.add(key_hash)
+
+
+wrong_keys = WrongKeys()
 
 _PAGES = {"Issue": "issues", "Solution": "solutions", "Evidence": "evidence"}
 
@@ -188,7 +221,8 @@ def open_item(member: DoorMember, arguments: dict, *, site_url: str, request_id:
 def _fitted(text: str, limit: int) -> str:
     """Ask's digest fits its statements under a size but never cuts its evidence or solutions, so an item with
     many of them can be longer than the door sends. Entries are then left out from the end of the longest list
-    until it fits, and the answer says how many, so what the app gets is always whole JSON."""
+    until it fits, and the answer says how many, so what the app gets is always whole JSON. An issue's list of
+    sub-issues is one of those lists. Should nothing be left to leave out, the answer is the counts alone."""
     if len(text) <= limit:
         return text
     try:
@@ -196,20 +230,23 @@ def _fitted(text: str, limit: int) -> str:
     except ValueError:
         value = None
     if not isinstance(value, dict):
-        return text[:limit]
+        return json.dumps({"left_out_to_fit": "all of it"})
     left: dict[str, int] = {}
     value["left_out_to_fit"] = left
 
-    def dumped() -> str:
-        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    def dumped(what=value) -> str:
+        return json.dumps(what, ensure_ascii=False, separators=(",", ":"))
 
-    lists = [name for name in ("posts", "evidence", "solutions") if isinstance(value.get(name), list)]
+    lists = [(name, value[name]) for name in ("posts", "evidence", "solutions") if isinstance(value.get(name), list)]
+    issues = value.get("issues") if isinstance(value.get("issues"), list) else []
+    lists += [("sub_issues", issue["sub_issues"]) for issue in issues
+              if isinstance(issue, dict) and isinstance(issue.get("sub_issues"), list)]
     while len(dumped()) > limit:
-        longest = max(lists, key=lambda name: len(json.dumps(value[name])), default=None)
-        if longest is None or not value[longest]:
-            return dumped()[:limit]
-        value[longest].pop()
-        left[longest] = left.get(longest, 0) + 1
+        name, longest = max(lists, key=lambda pair: len(dumped(pair[1])), default=("", []))
+        if not longest:
+            return dumped({"left_out_to_fit": left})
+        longest.pop()
+        left[name] = left.get(name, 0) + 1
     return dumped()
 
 
@@ -228,6 +265,8 @@ _RUN["open_item"] = open_item
 READ_ONLY = "This key can only read. Let it post from My account on the website."
 NO_TEXT = "Please give the statement as text."
 BAD_FORM = "Please give the issue as text, and the solutions and the evidence as lists of text."
+BAD_LINK = ("Please give each link in the evidence as a whole address, like https://example.org/page. This one "
+            "could not be read: ")
 BAD_ANONYMOUS = "Please give anonymous as true or false."
 CHECK_FORM = "Please check the form: "
 ADDED = "Added to the database. "
@@ -235,13 +274,19 @@ FORM_ROWS, FORM_ROW_CHARS = 10, 300
 posts_per_key = KeyedLimit(20, 86400)
 
 
+def _is_link(item: str) -> bool:
+    return item.strip().lower().startswith(("http://", "https://"))
+
+
 def _names(value) -> list[str] | None:
-    """A list of short texts from a tool argument, blanks dropped; None when it is anything else."""
+    """A list of short texts from a tool argument, blanks dropped; None when it is anything else. A link may
+    be as long as a link is."""
     if value is None:
         return []
     if not isinstance(value, list) or len(value) > FORM_ROWS:
         return None
-    if any(not isinstance(item, str) or len(item) > FORM_ROW_CHARS for item in value):
+    if any(not isinstance(item, str) or len(item) > (LINK_CHARS if _is_link(item) else FORM_ROW_CHARS)
+           for item in value):
         return None
     return [item.strip() for item in value if item.strip()]
 
@@ -253,13 +298,17 @@ def _form(arguments: dict) -> CardPayload:
     if (issue is not None and not isinstance(issue, str)) or solutions is None or evidence is None:
         raise Refused(BAD_FORM)
     issue = (issue or "").strip()[:FORM_ROW_CHARS]
-    return CardPayload.model_validate({
+    form = CardPayload.model_validate({
         "issues": [{"name": issue}] if issue else [],
         "solutions": [{"name": name, "for_issue": issue or None, "stance": "none"} for name in solutions],
         # An item that is a link is kept as the link; the form names it from its address.
-        "evidence": [{"url": item, "about": issue or None, "stance": "supports"}
-                     if item.lower().startswith(("http://", "https://"))
+        "evidence": [{"url": item, "about": issue or None, "stance": "supports"} if _is_link(item)
                      else {"name": item, "about": issue or None, "stance": "supports"} for item in evidence]})
+    # The form keeps only a link it can read. One it cannot is named here, not left as a row with no name.
+    unread = [item for item, row in zip(evidence, form.evidence) if _is_link(item) and not row.url]
+    if unread:
+        raise Refused(BAD_LINK + _one_line(unread[0], 200))
+    return form
 
 
 def _added_link(resolved: ResolvedPayload, site_url: str) -> str:

@@ -399,3 +399,44 @@ def test_an_item_that_fits_is_sent_as_it_is(monkeypatch):
     text = json.dumps({"issues": [{"name": "Housing"}], "posts": []}, separators=(",", ":"))
     monkeypatch.setattr("app.ask.issue_digest", lambda key, *, cap: SimpleNamespace(text=text))
     assert open_item("/issues/housing") == text
+
+
+# Branch check, 12 December 2026.
+def test_an_issue_with_many_sub_issues_is_trimmed_there_and_keeps_its_statements(monkeypatch):
+    big = {"asked_about": "the issue Housing",
+           "issues": [{"name": "Housing", "sub_issues": [f"A sub-issue about rents, number {n}" for n in range(200)]}],
+           "solutions": [{"id": "S1", "name": "Build homes"}], "evidence": [],
+           "posts": [{"id": "P1", "by": "Ada Tester", "text": "Rents doubled."}]}
+    monkeypatch.setattr("app.ask.issue_digest",
+                        lambda key, *, cap: SimpleNamespace(text=json.dumps(big, separators=(",", ":"))))
+    out = open_item("/issues/housing")
+    shown = json.loads(out)
+    assert len(out) <= 4000 and shown["posts"] == big["posts"] and shown["solutions"] == big["solutions"]
+    assert shown["left_out_to_fit"] == {"sub_issues": 200 - len(shown["issues"][0]["sub_issues"])}
+
+
+@pytest.mark.parametrize("text", [json.dumps({"asked_about": "x" * 5000, "posts": []}), "not JSON " * 600,
+                                  json.dumps(["a list"] * 900)])
+def test_an_item_that_cannot_be_trimmed_is_still_whole_json(monkeypatch, text):
+    monkeypatch.setattr("app.ask.issue_digest", lambda key, *, cap: SimpleNamespace(text=text))
+    out = open_item("/issues/housing")
+    assert len(out) <= 4000 and "left_out_to_fit" in json.loads(out)
+
+
+@pytest.mark.parametrize("link", ["https://example.org/a b", "https://", "http://[bad", "https://user@example.org/x"])
+def test_a_link_the_form_cannot_read_is_named_in_the_refusal(stub_write, link):
+    with pytest.raises(door.Refused) as refused:
+        post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": ["My own rent", link]})
+    assert str(refused.value) == ("Please give each link in the evidence as a whole address, like "
+                                  "https://example.org/page. This one could not be read: " + link)
+    assert stub_write.writes == [] and door.posts_per_key.uses == {}
+
+
+def test_a_link_may_be_longer_than_a_name(stub_write):
+    link = "https://example.org/report?" + "q" * 900
+    post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": [" " + link]})
+    assert [row["url"] for row in stub_write.writes[0][0][5].evidence] == [link]
+    with pytest.raises(door.Refused, match="Please give the issue as text"):
+        post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": ["https://example.org/" + "q" * 2000]})
+    with pytest.raises(door.Refused, match="Please give the issue as text"):
+        post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": ["A description " * 30]})
