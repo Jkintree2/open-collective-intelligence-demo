@@ -101,7 +101,7 @@ So with the posting address **Ask and Write work together for LFM3 Omni**: a que
 
 **What the form held.** For the bike lanes statement, which gives a study, every run filled the form from the statement's own words. For statements that give no evidence the model sometimes wrote some itself: its own reasoning put as evidence, and once a report the statement never named ("IPCC report (2023) ..."). That happened with both descriptions, so it is the model's doing and not the wording's. With the usual description one statement came through as text alone in both its runs. The approval form shows every field before anything is posted, and it is all or nothing: the person cannot change a field there, only approve or not. Whether the door should refuse evidence the statement does not hold, or the setup steps should tell the person to read the form before approving, is for the builder and John.
 
-LFM3-1.7B was not run with the posting address. Asked plainly it does not search (see "Step 2 in full"), and the address changes nothing about that.
+LFM3-1.7B was then run once each with the posting address and the sharper description. With the instruction it opened the form 3 times in 3 (bike lanes, the carbon tax, school breakfast), and each form held only what the statement said: no evidence where the statement gave none. The "I think" statement with no instruction was not posted: it replied in the chat. Its way with plain questions is as in "Step 2 in full", and the address changes nothing about that.
 
 ## Gemma 4 E4B: Hanami will not open it
 
@@ -121,11 +121,10 @@ Afterwards the Gemma file was taken off the emulated phone, the two LFM3 files a
 ## Not done yet
 
 * The builder's word on the posting address (`POST /mcp/post`), on evidence the model writes itself, and on the search finding things by one shared word.
-* Step 4's third statement for each model, with the form's fields noted.
 * Steps 7 and 8, which wait for John's questions and for the model chosen.
 
 ## Where things are
 
-* The emulated phone's Hanami has both LFM3 models saved, LFM3 Omni its startup default, and Search set to the local search address. Since 12 December its one MCP server is "OCIpost", the posting address with the local test key, and LFM3 Omni was the model last loaded.
+* The emulated phone's Hanami has both LFM3 models saved, LFM3 Omni its startup default, and Search set to the local search address. Since 12 December its one MCP server is "OCIpost", the posting address with the local test key, and LFM3-1.7B was the model last loaded (LFM3 Omni is still the one it starts with).
 * The local test database holds one more statement, on homelessness, posted through the door in this check. Nothing was approved on 12 December, so nothing more was posted.
 * The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were stopped at the end of each day's runs.
