@@ -1,4 +1,4 @@
-# v0.4: the emulator check of each model inside Hanami, first pass (11 December 2026)
+# v0.4: the emulator check of each model inside Hanami (11 and 12 December 2026)
 
 Task 11A of `docs/planning/PLAN_v0.4.md`, begun. Everything ran against the local site on port 8004 with `DOOR_ENABLED=true`, the disposable database on port 7688, the local test account and its local test key. Nothing was run against the live site, and `main` is unchanged.
 
@@ -19,7 +19,7 @@ Google does publish its own GGUF for Gemma 4 E4B, so no community file is used.
 
 Hanami v0.36.0 in the same emulated phone as on 10 December (6 GB of memory, 8 GB of storage). LFM3-1.7B was added through Settings, "Open model from storage", and loaded without complaint. Hanami labels it "LFM3 1.7B". Gemma was tried after it; see "Gemma 4 E4B" below.
 
-The run counts below are smaller than Step 2 of the task asks for (five questions three times each). This was a first pass.
+The run counts in the first table below are smaller than Step 2 of the task asks for. That was a first pass. The full counts, run on 12 December, are under "Step 2 in full".
 
 ## Step 2: Ask through the search address (Search on, no MCP server)
 
@@ -35,6 +35,29 @@ Whether a search was made was read from the site's own log and from the links Ha
 | "What does the database say about unicorns?" (nothing held) | 2 runs, said both times that it found nothing. | Not run today. |
 
 So the difference between the two is in deciding to search. LFM3 Omni searches for a plain question. LFM3-1.7B answers a plain question from its own knowledge and searches only when the question names the database or says to search. When it does search, it writes its answer from what the database holds.
+
+## Step 2 in full (12 December 2026)
+
+Search on, no MCP server, each question in a fresh chat, three runs each. Each run was marked in the site's own log, so the searches counted are the ones the site answered. The five questions the database holds something on, then the two it holds nothing on.
+
+| Question | LFM3 Omni 2B | LFM3-1.7B |
+|---|---|---|
+| "What can be done about climate change?" | 3 written, 1 search each, links shown. The database's solution beside the model's own knowledge. | 3 written, no search. Own knowledge only. |
+| "Why do some people want a global carbon tax?" | 3 written, 1 search each, link shown. General reasons, with the database's link. | 3 written, no search. Own knowledge only. |
+| "What does the database say about world government?" | 3 written, 1 search each, 4 links. From the database: the issue and its solutions with their counts. | 3 written, 1 search each, 4 or 5 links. From the database, the same. |
+| "How could countries be made to keep their climate promises?" | 3 written, 1 search each, links shown. Built on the database's solution. | 3 written, no search. Own knowledge only. |
+| "Should cities plant street trees?" | 3 written, 1 search each. One sentence from the statement, citing it. | 3 written. 2 searched once and quoted the statement. 1 did not search. |
+| "What do people say about unicorns?" (nothing held) | 2 searches each, both empty. 2 said it found nothing. 1 wrote nothing at all. | 3 written, no search. Told the folklore of unicorns from its own knowledge. |
+| "What should be done about football hooligans?" (nothing held) | 2 searches each. The first found nothing. The second, in the model's own other words, came back with five results on "Enforcement of international law". No answer was written in any of the 3: only that list of links was shown. | 3 written, no search. Own knowledge only. |
+
+In all:
+
+* **LFM3 Omni:** 15 written answers in 15 on what the database holds, one search each, the links shown every time. On what it holds nothing on: 2 honest "found nothing" in 6, 1 empty, and 3 that showed links to something unrelated with no answer.
+* **LFM3-1.7B:** 15 written answers in 15, but only 5 of them after a search (the question that names the database, and street trees twice). The other 10 came from its own knowledge with no link. On what the database holds nothing on it never searched and never said so: 6 answers in 6 from its own knowledge.
+
+So LFM3 Omni is the one that looks in the database for a plain question. LFM3-1.7B writes more readily but, asked plainly, answers as if there were no database.
+
+**Something found on the way: one shared word is enough for a find.** The football hooligans runs show it. The search behind the door looks for any of the question's words, as Ask on the website does. There a larger language model then judges what it was given. Here the small one is handed the result as it is. Asked afterwards for "football hooliganism law enforcement", the search address returned the solutions under "Enforcement of international law", so one word in common was enough. On 11 December a question about homelessness in St. Louis came back with "Need for supreme law above nations" in the same way. Asking that a find hold more than one of the question's words would stop this, and might also cost some of the finds that work today, so it would need the whole set run again. Not changed: the search address's answers are the builder's to decide (Task 11A, "Files").
 
 ## Step 4: Write through the door's tools
 
@@ -78,12 +101,11 @@ Afterwards the Gemma file was taken off the emulated phone, the two LFM3 files a
 
 ## Not done yet
 
-* The full counts of Step 2 for each model, and the second question the database holds nothing on.
 * A way for Ask and Write to live together: for example the search address alone for Ask with the MCP server switched on only to post, or a wording in the door's tool descriptions that keeps a model from taking `search_records` for a question. Untried.
 * Steps 7 and 8, which wait for John's questions and for the model chosen.
 
 ## Where things are
 
-* The emulated phone's Hanami now has both LFM3 models saved, LFM3 Omni its startup default, Search set to the local search address, and the door added as an MCP server with the local test key.
+* The emulated phone's Hanami has both LFM3 models saved, LFM3 Omni its startup default, and Search set to the local search address. Since 12 December the door is no longer added as an MCP server there (Step 2 asks for Search alone), and LFM3-1.7B was the model last loaded.
 * The local test database holds one more statement, on homelessness, posted through the door in this check.
-* The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were stopped at the end of this pass.
+* The local site (launch entry `oci-door`), the container `oci-neo4j-test` and the emulator were stopped at the end of each day's runs.
