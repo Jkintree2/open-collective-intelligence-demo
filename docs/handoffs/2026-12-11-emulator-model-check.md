@@ -124,6 +124,7 @@ LFM3-1.7B was then run once each with the posting address and the sharper descri
 * "Test search" answers "Connected (125 ms), but search returned 0 results." against the door, because Hanami's own test word is not in the database. The steps say so.
 * Not followed on a screen: installing Hanami from its download page (the emulator got it another way), and downloading the file from Liquid AI's page in a phone's browser. Those two steps are written from each page's own words.
 * Still to do in Task 12: Step 3's spoken question.
+* The emulated phone now also holds Google AI Edge Gallery 1.0.24, not yet opened past its first screen, and has 12 GB of memory set.
 
 **Followed from nothing (Task 12, Step 2).** Hanami's own data was wiped in the emulator (`pm clear`; the language model files stay in the phone's downloads) and steps 3, 5, 6 and both first tries were followed as written, with the local address in place of the website's and the local test key in place of a new one. Two steps were not enough and are changed: a new Hanami opens on a first screen with "Set up", not on the chat; and choosing the file loads it and makes it the default with no further tap. Everything else held: "Connected", "Web search saved (SearXNG).", "Saved MCP server: OCIpost.", "Synced 1 tool(s) from OCIpost.", a question answered with links in 12 seconds, and a statement on repair cafes put in the form, approved and posted (it is in the local test database). Also read from the screen for the steps' last part: with no key or a wrong one, Test search says "Search test failed: SearXNG returned HTTP 401", and with no address it asks for an HTTPS one. Not seen on a screen: what Hanami shows when a key that may only read is used to post. The steps give the door's own sentence for it. Step 4, making the key, was not done on the phone: the same page was checked in a browser on 12 December.
 
@@ -146,6 +147,24 @@ That run showed what the "own words" sentence had cost. The bike lanes statement
 The third is on the branch. With it every one of the 12 forms had an issue and a solution. One thing to know: for the carbon tax statement the issue came out as "climate change" and the solution as "Implement a global carbon tax to reduce greenhouse gas emissions and combat climate change", which says a little more than the statement does. A question asked in the same run was still answered from the database, 3 of 3.
 
 **A fault found and fixed on the way.** With the second wording the model sent the evidence as the one word "none", not as a list. The door refused it, after the person had approved: "Please give the issue as text, and the solutions and the evidence as lists of text." On a phone that is a dead end. The door now takes one text as a list of one, and takes a word that only says there is nothing ("none", "n/a" and the like) as nothing. This also showed where Hanami puts a refusal: under "Output" on the form, in the door's own words.
+
+## A second app: Google AI Edge Gallery (12 December 2026, begun)
+
+Hanami opens only Liquid's language models, so the builder asked for Google's own app to be tried with Gemma against the same door. This is outside Task 11A as written and is recorded here so it is not lost.
+
+**Read from its repository** (`google-ai-edge/gallery`, main branch and release 1.0.24 of 8 December 2026; nothing run yet):
+
+* It has MCP, marked experimental, in its "Agent Chat": "Manage MCP servers", "Add MCP Server", a server URL that ends in `/mcp`. It connects with the official MCP Kotlin client over Streamable HTTP (`McpManagerViewModel.kt`).
+* A key goes in as a request header with a name and a value of the person's choosing, so `Authorization` and `Bearer oci_...` fit. Its page says a full OAuth flow is still to come.
+* Any address is taken. One not on its own short list shows a notice to confirm first (`AddMcpServerFromUrlDialog.kt`). Its page asks for a public HTTPS address, which the live site has.
+* Each tool can be set to "always allow"; otherwise the person is asked at each call. Either way the tool's result goes back to the language model in the same turn (`RunMcpTool.kt`). That is the thing Hanami cannot do, so here a question could be answered through `search_records` and `open_item` on `POST /mcp` itself, with no search setting.
+* Agent Chat runs two language models: Gemma-4-E2B-it (2.59 GB, for a phone with 8 GB of memory or more) and Gemma-4-E4B-it (3.66 GB, 12 GB or more). Both are Apache 2.0 and need no sign in to download (`model_allowlists/1_0_24.json`, and their pages on Hugging Face). Its page recommends E4B for tools, says the language model has 4,000 to 10,000 tokens to work in, and advises switching on only the tools needed.
+
+**Done in the emulator:** Gallery 1.0.24 installed (`ai_edge_gallery_app.apk`, 100 MB, from its releases page; its SHA-256 matched the one GitHub gives). The emulated phone's memory was raised from 6 GB to 12 GB for Gemma-4-E4B (the setting before is kept beside the helper scripts as `config.ini.before-gallery`); its storage has 4.7 GB free, enough for that file. Hanami and its files are untouched.
+
+**Stopped at its first screen.** Gallery opens on "By using this app, you agree to the Google Terms of Service", says it collects aggregated usage figures, and offers only "Accept & continue". Agreeing to that is the builder's to do or to allow, so nothing further was opened.
+
+**Next, once that is settled:** download Gemma-4-E4B inside the app, add the local door as an MCP server with the test key as a header, and run the same questions and statements as for Hanami. A plain `http://localhost` address may be refused by the app or by Android; if so that is to be recorded, not worked round with a public tunnel to the test site.
 
 ## Gemma 4 E4B: Hanami will not open it
 
