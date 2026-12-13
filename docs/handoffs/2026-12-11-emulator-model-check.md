@@ -124,9 +124,9 @@ LFM3-1.7B was then run once each with the posting address and the sharper descri
 * "Test search" answers "Connected (125 ms), but search returned 0 results." against the door, because Hanami's own test word is not in the database. The steps say so.
 * Not followed on a screen: installing Hanami from its download page (the emulator got it another way), and downloading the file from Liquid AI's page in a phone's browser. Those two steps are written from each page's own words.
 * Still to do in Task 12: Step 3's spoken question.
-* The emulated phone now also holds Google AI Edge Gallery 1.0.24, with 12 GB of memory set and `kernel.parameters=arm64.nosme arm64.nosve` in its config. In Gallery: the imported `gemma-4-E2B-it-cpu` (2.6 GB) and the door saved as an MCP server at `https://localhost:8443/mcp` with the test key. The 8 GB of storage holds E2B and Hanami's files together, but not E4B: for E4B the three LFM3 files have to be moved off the phone first and put back after, and the E4B file imported again. A copy of that file (3.7 GB) is beside the helper scripts in `gemma-e4b-backup/`, a temporary folder, so it may need downloading again. To run Gallery: start Caddy with the `Caddyfile` in `caddy/`, start the emulator, run `trust.sh`; `grun.sh` does one run and `gset.sh` the whole set, and the records of both sets are in `gallery/`.
+* The emulated phone now also holds Google AI Edge Gallery 1.0.24, with 12 GB of memory set and `kernel.parameters=arm64.nosme arm64.nosve` in its config. In Gallery: the imported `gemma-4-E4B-it-cpu` (3.7 GB), its own skills all off, and the door saved as two MCP servers with the test key, `https://localhost:8443/mcp` with `post_statement` off and `https://localhost:8443/mcp/post`. Gemma writes a 2.2 GB cache when it starts, and the 8 GB of storage cannot hold that beside Hanami's files: before Gallery is run the three LFM3 files have to be moved off the phone, and afterwards the cache removed and the files put back. A copy of the E2B file (2.6 GB) is beside the helper scripts in `gemma-e2b-backup/`, a temporary folder. To run Gallery: start Caddy with the `Caddyfile` in `caddy/`, start the emulator, run `trust.sh`; `grun.sh` does one run and `gset.sh` the whole set, and the records of every set are in `gallery/`.
 * Hanami's three files were put back after each trial, LFM3 Omni opened again and set as its default, the stale entries removed; it answered a question after a restart.
-* The local test database holds about twenty more test statements from these trials: tool libraries, swimming pools, and school buses under "Free breakfast for children".
+* The local test database holds about twenty five more test statements from these trials: tool libraries, swimming pools, school buses (two of them under "Free breakfast for children") and one on libraries lending instruments.
 
 **Followed from nothing (Task 12, Step 2).** Hanami's own data was wiped in the emulator (`pm clear`; the language model files stay in the phone's downloads) and steps 3, 5, 6 and both first tries were followed as written, with the local address in place of the website's and the local test key in place of a new one. Two steps were not enough and are changed: a new Hanami opens on a first screen with "Set up", not on the chat; and choosing the file loads it and makes it the default with no further tap. Everything else held: "Connected", "Web search saved (SearXNG).", "Saved MCP server: OCIpost.", "Synced 1 tool(s) from OCIpost.", a question answered with links in 12 seconds, and a statement on repair cafes put in the form, approved and posted (it is in the local test database). Also read from the screen for the steps' last part: with no key or a wrong one, Test search says "Search test failed: SearXNG returned HTTP 401", and with no address it asks for an HTTPS one. Not seen on a screen: what Hanami shows when a key that may only read is used to post. The steps give the door's own sentence for it. Step 4, making the key, was not done on the phone: the same page was checked in a browser on 12 December.
 
@@ -207,15 +207,33 @@ Hanami opens only Liquid's language models, so the builder asked for Google's ow
 
 No answer from either carried a link.
 
+**Once more with Gallery's own skills off and the posting only address (13 December, on the builder's yes).** Gemma-4-E4B, one round, each run in a new chat. Under "Skills", "Turn off all" (the count went to 0). Under "MCP", `post_statement` switched off on the `/mcp` server ("Tools (2/3)"), and `https://localhost:8443/mcp/post` added as a second server with the same header ("Tools (1/1)"); Gallery showed its notice again and the builder had allowed it.
+
+| Typed | What Gemma-4-E4B did |
+|---|---|
+| "What can be done about climate change?" | Worse than before. `search_records`, then `open_item` with the question where the link belongs, which the door refused; it did both again, then wrote two lines about the issue from the search alone. 51 s. |
+| "Why do some people want a global carbon tax?" | From the database now: `search_records`, `open_item` on the solution, and the reasons as the database gives them. No Wikipedia. 40 s. |
+| "What does the database say about world government?" | `search_records`, answer from the database. 27 s. |
+| "How could countries be made to keep their climate promises?" | `search_records`, `open_item` twice, a good answer from the database, cut off after its second point by "You are approaching the token limit for this chat". |
+| "Should cities plant street trees?" | `search_records`, `open_item`, John's sentence, naming him. 28 s. |
+| Unicorns, football hooligans | `search_records`, then "No skills or tools found", so that sentence is Gallery's or the language model's own way of saying nothing was found. |
+| The tool library statement | `post_statement`: issue "Tool Libraries", solution "Tool Libraries", the cited report as evidence, nothing added. |
+| The swimming pools statement | `post_statement`: issue "Winter Pool Access", no solution, no evidence. |
+| "I think school buses should be electric because diesel fumes harm children." (no instruction) | `post_statement` at once: issue "school buses", solution "electric school buses", no evidence. The posting address tells it to post an opinion, and it did, under the right issue and with nothing made up. |
+| "I think public libraries should lend musical instruments to children." (no instruction) | `post_statement`: issue "public libraries", solution "lend musical instruments to children", no evidence. |
+
+Still no link in any answer.
+
 **What this shows.**
 
 * In Gallery, Gemma-4-E4B asks the door through `search_records` and `open_item` and writes its answer in the same turn, with no search setting at all. That is the thing Hanami cannot do. It searched for every one of the seven questions, with or without the word "database", and made nothing up for the two the database holds nothing on.
-* Gemma-4-E2B is not good enough for this as Gallery comes: it searched only when the question said "database" or the database held nothing, and answered four of the seven with "No skills or tools found" and no search.
-* Gallery's own skills get in the way. With them on, E4B answered one question from Wikipedia and E2B tried to put a statement in the calendar. They can be switched off under "Skills"; that was not tried.
-* No answer carried a link. The door's `instructions` ask for the links; whether Gallery hands those to the language model is not known.
-* A plain opinion was once posted unasked and under the wrong issue. `POST /mcp` describes `post_statement` in one plain sentence; the careful words are on `POST /mcp/post` only. Still to try: switch `post_statement` off under "Manage tools" and add `/mcp/post` as a second server, which needs the builder's yes again for Gallery's notice.
-* The seconds are an emulator on a computer's processor, not a phone. The imported copies were held to 4,096 tokens, the most the import form takes; the app's own entries for the same files say 32,000, so the token notice may not come on a phone.
-* Not tried: Gallery's skills off; "Always allow"; a key that can only read; a spoken question; a real phone, where Gemma would run on the graphics processor.
+* Gemma-4-E2B is not good enough for this as Gallery comes: it searched only when the question said "database" or the database held nothing, and answered four of the seven with "No skills or tools found" and no search. It was not run again with the skills off.
+* Gallery's own skills get in the way and are best switched off. With them on, E4B answered one question from Wikipedia and E2B tried to put a statement in the calendar. With them off, E4B answered that question from the database.
+* The posting only address works in Gallery as it does in Hanami: cited evidence kept, none made up, and a plain opinion goes to the right issue. Each post still waits behind Gallery's permission screen, which shows the whole input.
+* No answer carried a link, in any run. The door's `instructions` ask for the links; whether Gallery hands those to the language model is not known. This is the one fault nothing here has cured.
+* The same question can go differently when the set-up changes: the climate change question went well three times with the skills on and badly once with them off.
+* The seconds are an emulator on a computer's processor, not a phone. The imported copies were held to 4,096 tokens, the most the import form takes, and the token notice came twice; the app's own entries for the same files say 32,000, so it may not come on a phone.
+* Not tried: "Always allow"; a key that can only read; a spoken question; a real phone, where Gemma would run on the graphics processor.
 
 **For John's phones:** Gallery needs the door at an HTTPS address, which the live site is. A member would type three things: the address ending in `/mcp`, the header name `Authorization`, and `Bearer` then their key. Gemma-4-E4B, the one that did the job, wants 12 GB of memory and E2B 8 GB; what John's phones have is not known, and it decides whether this route is open to him.
 
