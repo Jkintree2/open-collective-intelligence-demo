@@ -22,9 +22,9 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from app import ask, config, graph, graph_ask, graph_item_pages, graph_questions, home, home_lists
+from app import ask, ask_own, config, graph, graph_ask, graph_item_pages, graph_questions, home, home_lists
 from app.auth import DailyLimit, KeyedLimit, MinuteBucket
-from app.members import require_access, require_same_origin
+from app.members import current_member, require_access, require_same_origin
 from app.pages import page
 from app.routes_evidence import reader_key
 from app.text import make_key
@@ -166,6 +166,10 @@ def run(request: Request, question: str, earlier: list[str], issue: str | None,
     if about and about["kind"] != "issue":
         named[about["kind"]] = about["name"]
     settings = config.get_settings()
+    # John, 14 December 2026: a question about the asker or about the database's own counts is answered by the site
+    # itself, ahead of everything below, so it needs no language model and is never counted.
+    if (own := _own(request, question, earlier, issue, about, settings)) is not None:
+        return 200, {**own, **named}
     if not settings.llm_api_key:
         return 200, {"message": NO_SERVICE}
     started = _now()
@@ -211,6 +215,29 @@ def run(request: Request, question: str, earlier: list[str], issue: str | None,
                  "sources": [_shown(source, settings) for source in result.sources],
                  "partial": partial, **named, "question_id": question_id, "follow_up": follow_up,
                  **({"widened": True} if widened and result.status == "answered" else {})}
+
+
+def _own(request: Request, question: str, earlier: list[str], issue: str | None, about: dict[str, str] | None,
+         settings: config.Settings) -> dict[str, Any] | None:
+    """The body for a question ask_own answers (about the asker, or a tally), else None. An answer about the asker
+    is theirs alone, so it is marked personal and never kept or listed; a tally is kept like any other answer,
+    under the issue whose page it was asked on."""
+    earlier = [text[:ask.QUESTION_MAX] for text in earlier if isinstance(text, str) and text.strip()][-ask.EARLIER_MAX:]
+    reply = ask_own.answer(question, earlier, current_member(request),
+                           issue={"key": about["key"], "name": about["name"]} if about and about["kind"] == "issue" else None,
+                           on_item=bool(about and about["kind"] != "issue"))
+    if reply is None:
+        return None
+    log.info(json.dumps({"event": "ask_own", "request_id": getattr(request.state, "request_id", None),
+                         "status": reply.status, "chars": len(question), "paragraphs": len(reply.paragraphs),
+                         "sources": len(reply.sources), **reply.log}))
+    question_id = None
+    if reply.status == "answered" and not reply.personal:
+        question_id = _keep(request, question, issue, {"paragraphs": reply.paragraphs, "partial": None,
+                                                       "sources": [_kept(source) for source in reply.sources]})
+    return {"status": reply.status, "message": reply.message, "paragraphs": reply.paragraphs,
+            "sources": [_shown(source, settings) for source in reply.sources], "partial": None,
+            "question_id": question_id, "follow_up": False, **({"personal": True} if reply.personal else {})}
 
 
 def _widen(request: Request, question: str, earlier: list[str], whole: Any, nothing: Any, started: float,
