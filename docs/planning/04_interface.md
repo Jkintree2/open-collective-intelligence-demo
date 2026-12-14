@@ -1414,3 +1414,53 @@ Since John's email of 9 November 2026 ("the Ask box further down the issue, solu
 ### With `ASK_ENABLED` off (not client facing)
 
 Home only posts. The sentence, the label and the button are the Write page's, nothing mentions asking, and "Recent posts" and My posts hold statements only.
+
+## Ask about me (added 14 December 2026)
+
+John, signed in on the live site, asked "Who am I?" and then "When I ask, who am I? You should be able to answer with my name.", and both times read "The database does not say anything about this yet." He added that the answer could name the principles his statements and questions cite, and on 14 December sent two more questions to be able to ask in a conversation: "Which proposed solution has the most approval?" and "What is the status of solutions that I have approved?". These are answered by the site itself (`05_extraction.md`, "Ask about me"), in the same place and shape as any other answer: paragraphs with source numbers, then **Sources**. All copy below is **client-facing** and a draft for John.
+
+**Who am I?** (also "What is my name?", "What do you know about me?"):
+
+> You are signed in as {name}. You have posted {n} statements, the newest on {date}. You raised {n} issues: {issue}, {issue} and {issue}.
+>
+> You have proposed {n} solutions, and you approve {n} and oppose {n or "none"}.
+>
+> Your statements and questions cite Article 25 of the Universal Declaration of Human Rights and Principle 7d of the Earth Charter.
+
+With nothing of theirs in the database: "You are signed in as {name}. The database holds no statements, solutions or positions of yours yet." With no article or principle cited: "Your statements and questions cite no article or principle of the guiding documents yet." "Tell me more" straight after it adds "Here is where support stands today for each of those solutions; the database keeps no decisions." and one paragraph for each solution, as below, each beginning "{solution}, which you proposed and approve: ".
+
+**What have I posted?** "You have posted {n} statements, the newest on {date}. You raised {n} issues: …" (with more than five: "The sources show the newest 5."), or "You have not posted a statement yet."
+
+**What have I proposed, approved or opposed?** "You have proposed {n} solutions." / "You approve {n} solutions." / "You oppose {n} solutions.", then one paragraph for each, at most five ("There are {n} more; ask “Tell me more” for a longer list."): "{solution}: approved by {n}, opposed by {n}." With none: "You have not proposed a solution yet." / "You do not approve any solution yet." / "You do not oppose any solution yet."
+
+**What is the status of solutions that I have approved?** The database keeps no decisions, so the answer says what status means here and gives where support stands:
+
+> You approve 3 solutions. The database keeps no decisions, so their status is where support stands today.
+>
+> {solution}: approved by 4, opposed by 3. 2 pieces of evidence support it and 1 refutes it. Others have posted about it 4 times since your own last post or position on it, the newest on 17 October 2026.
+
+With no evidence: "No evidence speaks to it yet." With nothing newer: "No one else has posted about it since your own last post or position on it."
+
+**Not signed in** (the passphrase site, where there are no accounts), in place of the empty line:
+
+> The site cannot tell who you are, because you are not signed in. Sign in with your own account to ask about yourself and your own posts.
+
+**Tallies.** "Which proposed solution has the most approval?", "Which solution is most opposed?", "Which issue is most discussed?":
+
+> Of all the solutions in the database, {solution} has the most approvals: approved by 4, opposed by 3. Next come {solution} (approved by 3, opposed by 0) and {solution} (approved by 3, opposed by 1).
+>
+> Of all the solutions in the database, 2 share the most approvals, 3 each: {solution} (approved by 3, opposed by 0) and {solution} (approved by 3, opposed by 1).
+>
+> Of all the solutions in the database, {solution} has the most opposition: opposed by 3, approved by 4.
+>
+> The issue with the most posts is {issue}, with 15 posts. After it come {issue} (5 posts) and {issue} (5 posts).
+
+Asked on an issue's page, or naming an issue ("Which solution for homelessness has the most approval?"), it opens "Among the solutions proposed for {issue}, ". With none: "No solution in the database has been approved by anyone yet." (or "has been opposed by anyone yet", or "No solution proposed for {issue} …").
+
+**Sources.** A post, a solution and a guiding document read as in any answer. An issue, new here, reads:
+
+> 4. Issue: {issue name, linked to its page}.
+
+**What is kept.** An answer about the asker is theirs alone: it is never kept, never listed under the box, on Home or on My posts, and has no page of its own. Their own anonymous posts are counted and shown to them as "Anonymous", as on My posts. A tally is kept and listed like any other answered question.
+
+**The order of a visit's answers** (14 December 2026). Under the box, the answers of a visit read as a conversation: the first question on top and each new one under it, brought into view when it arrives. Until then the newest was put on top, so "Tell me more" sat above the answer it followed. This document never set the order; the page script and its test did. The lists of kept questions stay newest first.
