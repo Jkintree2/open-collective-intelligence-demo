@@ -1830,3 +1830,21 @@ RETURN q.text AS text, q.issue_key AS issue_key, i.name AS issue_name, q.id AS i
        asked_at
 ORDER BY asked_at DESC
 ```
+
+## Ask about me (added 14 December 2026)
+
+John asked "Who am I?" on the live site and got "The database does not say anything about this yet."; he then asked for "Which proposed solution has the most approval?" and "What is the status of solutions that I have approved?". Five reads, all in `app/graph_ask_own.py`, none writing anything and none changing the schema. `app/ask_own.py` builds the answers from them with no call to the language model (`05_extraction.md`, "Ask about me").
+
+* **Whose rows.** `$me` is the key of the signed-in account (`members.current_member`), never anything typed. Q62 and Q63 are read only for that member's own answer, which is shown to them alone and never kept as a `Question`, so nothing of theirs (an anonymous post included) is listed for anyone else. No read returns an email, a country or a postal code.
+* **No decision.** `DECIDE` is deliberately absent, so the "status" of a solution is its counts, the evidence that speaks to it and the posts about it since. The answer says so in words.
+* **Undo.** Revert the change. Nothing was written, so nothing is left behind. A tally answered meanwhile is a kept `Question` like any other; one about issues holds a source of kind `issue`, which earlier code draws as "Evidence: {name}." with no link.
+
+**Q62. The issues a member raised** (`graph_ask_own.own_issues`): every `Issue` the member has a `CLAIM` to, in the order they first claimed each, with the posts that claimed it.
+
+**Q63. A member's solutions, with where support stands** (`graph_ask_own.own_solutions`): every `Solution` the member has a `PROPOSE`, `APPROVE` or `OPPOSE` to, the one they last touched first, at most 100. For each: which of the three ties they hold, the date of the latest (`since`), its issues in the order they took it up (as Q50), `approves` and `opposes` (every person, as Q4 counts them), how many pieces of evidence `SUPPORTS` and `REFUTES` it, and the posts about it by other people that are newer than `since`: their count and the newest one's id. A post is about a solution when an edge that touches the solution carries its id as `post_id` or `last_post_id` (as Q51).
+
+**Q64. The most approved and the most opposed solutions** (`graph_ask_own.tally`): every `Solution` with at least one approval (or opposition), most first, then fewest of the other, then by name, at most `$limit`, each with its counts and its issues. Q42 ranks by approvals less oppositions, which answers another question. The order is one of two fixed strings chosen by name from a whitelist.
+
+**Q65. The same under one issue** (`graph_ask_own.tally` with an issue key): among the solutions the issue and its sub-issues `HAVE_PROPOSED`.
+
+**Q66. The issues with the most posts** (`graph_ask_own.most_discussed`): for each `Issue`, the number of distinct posts behind the edges that touch it or one of its solutions (`post_id` and `last_post_id`), most first, then by name, at most `$limit`; an issue with none is left out.
