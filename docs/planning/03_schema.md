@@ -1848,3 +1848,53 @@ John asked "Who am I?" on the live site and got "The database does not say anyth
 **Q65. The same under one issue** (`graph_ask_own.tally` with an issue key): among the solutions the issue and its sub-issues `HAVE_PROPOSED`.
 
 **Q66. The issues with the most posts** (`graph_ask_own.most_discussed`): for each `Issue`, the number of distinct posts behind the edges that touch it or one of its solutions (`post_id` and `last_post_id`), most first, then by name, at most `$limit`; an issue with none is left out.
+
+## The door for phone apps (v0.4)
+
+> **Extended 10 December 2026 for v0.4.** A member can make a key that lets an app on their phone use the site through `POST /mcp`. Three properties on `Person`, one constraint, and Q67 to Q71 in `app/graph_door.py` (numbered Q62 to Q66 on its branch; renumbered when it met Ask about me on `main`, 15 December 2026). No new label and no new relationship type. All of it is read and written only with `DOOR_ENABLED`, except the constraint, which is made at startup like the others.
+
+* **Properties on an account's `Person`.** `door_key_hash`, the SHA-256 hash of the key as hex (the key itself is shown once and never kept); `door_key_made_at`, when it was made; `door_write`, true only after the member has let the key post. A member has one key at most. All three are absent with no key.
+* **Constraint.** `CREATE CONSTRAINT person_door_key IF NOT EXISTS FOR (p:Person) REQUIRE p.door_key_hash IS UNIQUE`.
+* **Never in a copy.** The three properties are in `backup.SECRET_PROPERTIES`, so an export leaves them out and a restore refuses a file that holds them. After a restore a member makes a new key.
+* **Never an administrator.** None of these statements returns `admin`, so nothing done through the door can use John's rights.
+* **A post made through the door** has `Post.source = "door"`. It is listed, edited and deleted like any other.
+
+**Q67. The member a key belongs to** (`graph_door.member_by_key`), on every call through the door. As Q13, only an active, accepted account.
+
+```cypher
+MATCH (p:Person {door_key_hash: $key_hash})
+WHERE p.active AND p.accepted_at IS NOT NULL
+RETURN p.key AS key, p.name AS name, p.email AS email, coalesce(p.door_write, false) AS write
+```
+
+**Q68. Make a key, or replace the one before it** (`graph_door.set_key`). The old key stops working at once, and the new one can only read.
+
+```cypher
+MATCH (p:Person {key: $key})
+WHERE p.email IS NOT NULL AND p.active AND p.accepted_at IS NOT NULL
+SET p.door_key_hash = $key_hash, p.door_key_made_at = $now, p.door_write = false
+```
+
+**Q69. Withdraw the key** (`graph_door.withdraw_key`).
+
+```cypher
+MATCH (p:Person {key: $key})
+REMOVE p.door_key_hash, p.door_key_made_at, p.door_write
+```
+
+**Q70. Let the key post, or stop it** (`graph_door.set_write`). Nothing changes without a key.
+
+```cypher
+MATCH (p:Person {key: $key})
+WHERE p.door_key_hash IS NOT NULL
+SET p.door_write = $on
+RETURN count(p) AS changed
+```
+
+**Q71. What My account shows about the key** (`graph_door.key_state`). Never the hash.
+
+```cypher
+MATCH (p:Person {key: $key})
+WHERE p.door_key_hash IS NOT NULL
+RETURN p.door_key_made_at AS made_at, coalesce(p.door_write, false) AS write
+```

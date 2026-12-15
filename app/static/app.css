@@ -537,3 +537,9 @@ form.near button { min-height: 44px; }
 .home-ask { margin: 16px 0 0; }
 .home-box { margin: 12px 0 20px; }
 .home-box textarea { width: 100%; }
+
+/* v0.4, My account: a key just made, shown once. Long, so it may break anywhere on a narrow phone. */
+.door-key { display: block; padding: 0.6rem 0.75rem; overflow-wrap: anywhere; user-select: all; }
+.key-form { margin: 0 0 14px; }
+.key-form > p { margin: 0 0 8px; }
+.key-form button { min-height: 44px; font: inherit; }

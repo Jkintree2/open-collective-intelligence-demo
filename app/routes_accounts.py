@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import accounts, config, emails, graph_accounts, graph_own_posts, home, home_lists, mailer
+from app import accounts, config, emails, graph_accounts, graph_door, graph_own_posts, home, home_lists, mailer
 from app.auth import TOO_MANY_TRIES, WRONG_PASSPHRASE_DELAY
 from app.members import (Member, clear_member_cookie, current_member, require_member, require_same_origin,
                          safe_next, set_member_cookie)
@@ -87,12 +87,16 @@ STATEMENTS_MAX = 1000
 
 def _account_page(request: Request, member: Member, *, message: str | None = None, notice: str | None = None,
                   details: dict | None = None, details_message: str | None = None,
-                  email_message: str | None = None, status_code: int = 200) -> Response:
+                  email_message: str | None = None, new_key: str | None = None,
+                  status_code: int = 200) -> Response:
     details = details or graph_accounts.own_details(member.key) or {"name": member.name}
+    settings = config.get_settings()
+    # v0.4: the "Phone app key" section, only with the door on. `new_key` is a key just made, drawn this once.
+    door = {"key": graph_door.key_state(member.key), "new_key": new_key} if settings.door_enabled else None
     return page(request, "account.html", {"entered": graph_accounts.who_entered(member.key),
                                           "message": message, "notice": notice, "details": details,
                                           "details_message": details_message, "email_message": email_message,
-                                          "email_change": config.get_settings().email_change_enabled},
+                                          "email_change": settings.email_change_enabled, "door": door},
                 status_code=status_code, private=True)
 
 

@@ -40,5 +40,31 @@
   <input id="email_current" name="current" type="password" autocomplete="current-password" required>
   <button type="submit" class="primary">Send a link to the new email</button>
 </form>
+{% endif %}{% if door %}
+<h2 id="phone-app-key">Phone app key</h2>
+<p>A key lets an app on your phone read the database for you. It can only read until you let it post.</p>
+{% if door.new_key %}<p class="notice" role="status">This is your key. Copy it into the app now. It will not be shown again.</p>
+<p><code class="door-key">{{ door.new_key }}</code></p>
+{% endif %}
+{% if door.key %}<p>You made a key on {{ door.key.made_at.strftime("%-d %B %Y") }}.</p>
+<form method="post" action="/account/key" class="key-form" data-once>
+  <button type="submit">Make a new key</button>
+  <p class="counts">A new key stops the old one working.</p>
+</form>
+<form method="post" action="/account/key/withdraw" class="key-form" data-once>
+  <button type="submit">Withdraw the key</button>
+</form>
+<form method="post" action="/account/key/write" class="key-form" data-once>
+{% if door.key.write %}  <p>This key can post statements as you.</p>
+  <input type="hidden" name="on" value="">
+  <button type="submit">Stop this key posting</button>
+{% else %}  <p>This key can only read.</p>
+  <input type="hidden" name="on" value="1">
+  <button type="submit">Let this key post statements</button>
+{% endif %}</form>
+{% else %}<form method="post" action="/account/key" class="key-form" data-once>
+  <button type="submit" class="primary">Make a key</button>
+</form>
+{% endif %}
 {% endif %}
 {% endblock %}

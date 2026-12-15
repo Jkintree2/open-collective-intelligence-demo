@@ -4,7 +4,10 @@ import importlib
 from app.members import require_same_origin
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
-OWN_CHECK = ("/enter", "/admin")  # the passphrase gate and the back room have their own checks
+# The passphrase gate and the back room have their own checks. So has the door for phone apps (v0.4): /mcp reads
+# no cookie, so a page on another site has nothing to ride on; it needs a key in the Authorization header and
+# refuses any other site's Origin itself (tests/test_door_mcp.py).
+OWN_CHECK = ("/enter", "/admin", "/mcp")
 
 
 def _main(monkeypatch):

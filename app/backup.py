@@ -19,7 +19,9 @@ VERSION = 2
 VERSIONS = (1, 2)
 # Never in a copy (03_schema.md Q33): a restored account chooses a new password by link.
 # X2's pending_email belongs to the link and goes with it.
-SECRET_PROPERTIES = frozenset({"password_hash", "token_hash", "token_purpose", "token_expires_at", "pending_email"})
+# v0.4: nor the key a phone app holds; after a restore a member makes a new one on My account.
+SECRET_PROPERTIES = frozenset({"password_hash", "token_hash", "token_purpose", "token_expires_at", "pending_email",
+                               "door_key_hash", "door_key_made_at", "door_write"})
 LABEL_KEYS = {"Person": "key", "Issue": "key", "Solution": "key", "Evidence": "key", "Post": "id", "Change": "id",
               "Question": "key"}
 DIRECTIONS = {

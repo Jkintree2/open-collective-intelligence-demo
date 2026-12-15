@@ -357,3 +357,8 @@ def test_a_question_on_a_solution_or_evidence_page_round_trips(monkeypatch):
 def test_a_solution_or_evidence_key_of_the_wrong_type_is_refused(bad):
     with pytest.raises(InvalidBackup):
         validate_record({"format": "oci-record", "version": VERSION, "nodes": [question_node(**bad)], "relationships": []})
+
+
+def test_a_copy_never_holds_a_door_key():
+    from app import backup
+    assert {"door_key_hash", "door_key_made_at", "door_write"} <= backup.SECRET_PROPERTIES

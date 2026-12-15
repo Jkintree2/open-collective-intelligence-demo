@@ -76,6 +76,7 @@ def member_app(monkeypatch):
     monkeypatch.setattr(main, "attempt_bucket", MinuteBucket(period=3600))
     monkeypatch.setattr(main, "reading_limit", DailyLimit())
     monkeypatch.setattr(main, "post_spacing", PostSpacing())
+    monkeypatch.setattr("app.door.wrong_keys", importlib.import_module("app.door").WrongKeys())  # v0.4
     for name, fresh in ACCOUNT_LIMITS.items():
         monkeypatch.setattr(accounts, name, fresh(), raising=False)
     monkeypatch.setattr(main.graph, "driver", lambda: pytest.fail("No offline test may open a database"))
