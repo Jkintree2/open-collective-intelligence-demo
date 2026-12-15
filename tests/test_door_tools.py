@@ -471,3 +471,57 @@ def test_a_link_may_be_longer_than_a_name(stub_write):
         post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": ["https://example.org/" + "q" * 2000]})
     with pytest.raises(door.Refused, match="Please give the issue as text"):
         post({"text": "Rents doubled.", "issue": "Affordable housing", "evidence": ["A description " * 30]})
+
+
+# An issue named a little differently from the one in the database (15 December 2026). A phone app's language
+# model names the issue without seeing the names the database has.
+EDIT = " To check or change it on the website, open https://record.example/posts/post-id/edit"
+
+
+def holding(monkeypatch, *names):
+    issues = {name.lower(): {"name": name, "parent_key": None} for name in names}
+    monkeypatch.setattr("app.graph.candidates", lambda: Candidates(issues=issues))
+
+
+def test_an_issue_whose_words_one_existing_issue_holds_is_filed_there_and_the_answer_says_so(stub_write, monkeypatch):
+    holding(monkeypatch, "Need for world government", "Affordable housing")
+    out = post({"text": "The world needs one.", "issue": "World government", "solutions": ["A world parliament"],
+                "evidence": ["A report"]})
+    resolved = stub_write.writes[0][0][5]
+    assert resolved.issues == [{"key": "need for world government", "name": "Need for world government",
+                                "existing": True}]
+    # Its solutions and its evidence go to that issue too.
+    assert [row["for_issue_key"] for row in resolved.solutions] == ["need for world government"]
+    assert [row["target_key"] for row in resolved.evidence] == ["need for world government"]
+    assert out == ('Added to the database under the issue already there, "Need for world government". '
+                   "https://record.example/issues/need%20for%20world%20government" + EDIT)
+
+
+def test_a_name_more_than_one_issue_holds_is_a_new_issue_as_before(stub_write, monkeypatch):
+    holding(monkeypatch, "Need for world government", "World government by treaty")
+    out = post({"text": "The world needs one.", "issue": "World government"})
+    assert stub_write.writes[0][0][5].issues == [{"key": "world government", "name": "World government",
+                                                  "existing": False}]
+    assert out == "Added to the database. https://record.example/issues/world%20government" + EDIT
+
+
+def test_a_name_no_issue_holds_is_a_new_issue_as_before(stub_write, monkeypatch):
+    holding(monkeypatch, "Need for world government")
+    out = post({"text": "Rents doubled.", "issue": "World housing"})  # "world" alone is not every word
+    assert stub_write.writes[0][0][5].issues[0] == {"key": "world housing", "name": "World housing", "existing": False}
+    assert out == "Added to the database. https://record.example/issues/world%20housing" + EDIT
+
+
+def test_a_name_that_is_in_the_database_is_used_as_it_is(stub_write, monkeypatch):
+    holding(monkeypatch, "World government", "Need for world government")
+    out = post({"text": "The world needs one.", "issue": "world government"})
+    assert stub_write.writes[0][0][5].issues[0]["key"] == "world government"
+    assert out.startswith("Added to the database. https://record.example/issues/world%20government")
+
+
+@pytest.mark.parametrize("given, held", [("Governments of the world", True),  # endings and small words aside
+                                         ("War", False),                      # whole words: not "warming"
+                                         ("The issue", False)])               # no word that says what it is about
+def test_words_are_matched_whole_and_without_their_endings(given, held):
+    issues = {"k": {"name": "Need for world government"}, "w": {"name": "Global warming"}}
+    assert (door.existing_issue(given, issues) is not None) is held

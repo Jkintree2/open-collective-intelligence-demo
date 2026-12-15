@@ -78,6 +78,8 @@ For `solutions` and `evidence`, one text where a list is asked for is taken as a
 
 With `issue`, `solutions` or `evidence`, the statement is saved with that form, by the same rules as the form on the website. A solution or a piece of evidence needs an issue. If a row cannot be kept, nothing is saved and the answer names the row. With only `text`, the statement is saved as written and its form can be completed on the website.
 
+**An issue named a little differently.** An app's language model names the issue without seeing the names the database has, so "World government" once made a second issue beside "Need for world government". When the `issue` given is not in the database and exactly one issue there holds every word of it, the statement, its solutions and its evidence are filed under that issue, and the answer says so: 'Added to the database under the issue already there, "Need for world government".' Words are compared whole and without their common endings, and small words such as "the" and "for" are left aside. When no issue holds all the words, or more than one does, nothing is guessed: the name given makes a new issue, as before. No language model is used for this.
+
 The answer is "Added to the database." with a link to the issue, then "To check or change it on the website, open" and the address of the statement's own Edit page (`/posts/<id>/edit`). A phone app's approval form may not be editable (Hanami's is not), so this is how the writer corrects what the app's language model filled in: the page is the website's own form, already filled, and only the writer can open it, signed in. The statement appears on the site like any other, and its writer can edit or delete it there.
 
 ## The search address

@@ -15,7 +15,7 @@ from app.auth import DailyLimit, KeyedLimit
 from app.extract import CardPayload, ResolvedPayload, resolve_payload
 from app.members import posting_identity
 from app.pages import TOO_LONG, WAIT_BEFORE_POSTING
-from app.text import TEXT_MAX
+from app.text import TEXT_MAX, make_key
 
 SERVER_INSTRUCTIONS = ("Open Collective Intelligence is a shared database of issues, solutions and evidence that "
                        "people have written. Use search_records before answering a question about it, and give "
@@ -273,6 +273,8 @@ ADDED = "Added to the database. "
 # The form on a phone can only be approved or rejected (Hanami), so the answer also gives the address of the
 # statement's own Edit page, where its writer changes it in the website's form (15 December 2026).
 CHANGE_IT = " To check or change it on the website, open "
+# Said in place of ADDED when the issue given was not in the database and one issue there holds all its words.
+ADDED_UNDER = 'Added to the database under the issue already there, "{name}". '
 FORM_ROWS, FORM_ROW_CHARS = 10, 300
 posts_per_key = KeyedLimit(20, 86400)
 
@@ -334,6 +336,19 @@ def edit_link(site_url: str, post_id: str) -> str:
     return f"{site_url.rstrip('/')}/posts/{quote(str(post_id), safe='')}/edit"
 
 
+def existing_issue(given: str, issues: dict) -> str | None:
+    """The name of the one issue in the database that holds every word of the issue given, when the name given
+    is not there itself. A phone app's small language model names the issue without seeing the names the
+    database has, so "World government" made a second issue beside "Need for world government" (John,
+    15 December 2026). None when the name given is in the database, when no issue holds all its words, and
+    when more than one does: which one was meant is then the writer's to say, so nothing is guessed."""
+    words = search.name_words(given)
+    if not words or make_key(given) in issues:
+        return None
+    holding = [row["name"] for row in issues.values() if words <= search.name_words(str(row.get("name", "")))]
+    return holding[0] if len(holding) == 1 else None
+
+
 def _added_link(resolved: ResolvedPayload, site_url: str) -> str:
     if resolved.issues:
         return link(site_url, "Issue", resolved.issues[0]["key"])
@@ -356,9 +371,13 @@ def post_statement(member: DoorMember, arguments: dict, *, site_url: str, reques
     if not isinstance(anonymous, bool):  # never guessed: a wrong guess would put a name on a statement
         raise Refused(BAD_ANONYMOUS)
     form = _form(arguments)
-    resolved = ResolvedPayload()
+    resolved, under = ResolvedPayload(), None
     if form.issues or form.solutions or form.evidence:
-        resolved = resolve_payload(form, graph.candidates())
+        candidates = graph.candidates()
+        under = existing_issue(form.issues[0].name, candidates.issues) if form.issues else None
+        if under:  # the whole form again under that issue, so its solutions and evidence go there too
+            form = _form({**arguments, "issue": under})
+        resolved = resolve_payload(form, candidates)
         if resolved.dropped:
             raise Refused(CHECK_FORM + "; ".join(resolved.dropped) + ".")
     person_key, name, anonymous, shown = posting_identity(member, anonymous)
@@ -383,7 +402,8 @@ def post_statement(member: DoorMember, arguments: dict, *, site_url: str, reques
         auth.post_spacing.give_back(person_key)
         posts_per_key.give_back(member.key)
         raise
-    return ADDED + _added_link(resolved, site_url) + CHANGE_IT + edit_link(site_url, post_id)
+    added = ADDED_UNDER.format(name=under) if under else ADDED
+    return added + _added_link(resolved, site_url) + CHANGE_IT + edit_link(site_url, post_id)
 
 
 TOOLS.append({

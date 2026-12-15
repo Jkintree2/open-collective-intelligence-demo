@@ -157,3 +157,13 @@ def test_a_search_setting_gets_the_summary_then_the_solution_and_no_name_for_an_
     landlord = next(row for row in found if "landlord" in row["content"])
     assert landlord["title"].startswith("Statement by Anonymous, ") and "Ada" not in landlord["title"]
     assert door_search.results(writer, "unicorns and dragons", site_url=SITE, site_name="Test site") == []
+
+
+def test_an_issue_named_a_little_differently_is_filed_under_the_one_in_the_database(live_graph, writer):
+    """15 December 2026: "World government" from a phone made a second issue beside "Need for world government"."""
+    call(writer, "post_statement", text="Nations cannot solve this alone.", issue="Need for world government")
+    out = call(writer, "post_statement", text="The world needs one government.", issue="World government",
+               solutions=["A world parliament"])
+    assert out.startswith('Added to the database under the issue already there, "Need for world government". '
+                          "https://record.example/issues/need%20for%20world%20government To check or change it")
+    assert sorted(live_graph.candidates().issues) == ["need for world government"]

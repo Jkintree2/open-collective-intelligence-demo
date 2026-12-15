@@ -107,7 +107,7 @@ After you approve, a tick appears beside **MCP tool**. Your statement is now on 
 
 ![After you approve](phone-setup/posted.png)
 
-The form on the phone cannot be changed, only approved or rejected. If it left something out, approve it and complete the statement on the website through **Edit**. After you approve, the website's answer under **Output** gives the address of that page for your statement. Open it in your browser, signed in, and you are in the website's own form. If it holds something you did not say, reject it and send the statement again.
+The form on the phone cannot be changed, only approved or rejected. If it left something out, approve it and complete the statement on the website through **Edit**. After you approve, the website's answer under **Output** gives the address of that page for your statement. If the issue in the form was close to one already in the database, the answer also says which issue your statement was filed under. Open it in your browser, signed in, and you are in the website's own form. If it holds something you did not say, reject it and send the statement again.
 
 Always begin with the words "Post this statement to the database:". Without them Hanami may take your statement for a question and answer it.
 

@@ -115,6 +115,13 @@ def words_held(text: str, words: list[tuple[str, str]]) -> int:
     return sum(1 for word, stem in words if any(token.startswith((word, stem)) for token in tokens))
 
 
+def name_words(text: str) -> frozenset[str]:
+    """The words of a name that say what it is about, each without its common ending: whole words, so "war" is
+    not held by "warming". For telling whether one name holds every word of another (the door, 15 December 2026)."""
+    return frozenset(_stem(token) for token in _TOKEN.findall(text.lower())
+                     if len(token) >= 2 and token not in STOP_WORDS)
+
+
 def issue_href(key: str) -> str:
     return f"/issues/{quote(key, safe='')}"
 
