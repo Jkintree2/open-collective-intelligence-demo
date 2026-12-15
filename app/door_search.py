@@ -156,18 +156,19 @@ def _issue(item: dict, key: str) -> dict:
                  if isinstance(issue, dict) and make_key(str(issue.get("name", ""))) == key), {})
 
 
-def _thin(item: dict, key: str) -> bool:
-    """An issue with nothing under it yet: no solution, no evidence, and at most one person claiming it."""
-    return (not item.get("solutions") and not item.get("evidence")
-            and int(_issue(item, key).get("people_claiming") or 0) <= 1)
+def _weight(item: dict, key: str) -> int:
+    """How much the database holds on an issue: its solutions, evidence and statements, and the people claiming it."""
+    return (len(item.get("solutions") or []) + len(item.get("evidence") or []) + len(item.get("posts") or [])
+            + int(_issue(item, key).get("people_claiming") or 0))
 
 
 def _issues(names: list, question: str) -> list[tuple[str, str, dict]]:
     """Up to ISSUES issues for a question, as (key, name, what Ask reads on it), the one to lead with first.
     They are the ones Ask would read (ask.pick_issues). An issue whose name holds more of the question's words
-    comes first; between two that hold the same, one with nothing under it yet comes after one in use, so a
-    short name posted once ("World government") never hides the issue people use ("Need for world government",
-    15 December 2026); then the search's own order."""
+    comes first; between two that hold the same, the one the database holds more on comes first, so a short
+    name posted once ("World government", one statement and one solution) never hides the issue people use
+    ("Need for world government"; 15 December 2026, tried in Hanami on 16 December); then the search's own
+    order."""
     words = search.question_words(question)
     read = []
     for place, key in enumerate(ask.pick_issues(names, [], {}, limit=ISSUES)):
@@ -175,7 +176,7 @@ def _issues(names: list, question: str) -> list[tuple[str, str, dict]]:
         if item is None:
             continue
         name = str(_issue(item, key).get("name") or key)
-        read.append((-search.words_held(name, words), _thin(item, key), place, key, name, item))
+        read.append((-search.words_held(name, words), -_weight(item, key), place, key, name, item))
     return [(key, name, item) for _, _, _, key, name, item in sorted(read, key=lambda row: row[:3])]
 
 

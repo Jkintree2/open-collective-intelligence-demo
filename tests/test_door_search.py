@@ -137,10 +137,22 @@ def test_an_issue_with_nothing_under_it_never_hides_the_one_people_use(stub):
     assert stub.opened == [("issue", "world government"), ("issue", "need for world government")]
 
 
-def test_two_issues_in_use_keep_the_searchs_own_order(stub):
+def test_a_short_name_with_a_solution_of_its_own_still_goes_after_the_one_people_use(stub):
+    """As John's phone post made it: one statement, one solution, one person (tried in Hanami, 16 December)."""
     world(stub)
-    stub.digests[("issue", "world government")] = {**DUPLICATE, "issues": [{"name": "World government",
-                                                                            "people_claiming": 2}]}
+    stub.digests[("issue", "world government")] = {**DUPLICATE, "solutions": [
+        {"id": "S9", "name": "Ratify the UDHR by referendum", "issues": ["World government"],
+         "approved_by": 1, "opposed_by": 0, "proposed_in": []}]}
+    stub.digests[("issue", "need for world government")] = {**WORLD, "posts": [
+        {"id": f"P{n}", "by": "Anonymous", "date": "2026-12-01", "text": "A statement."} for n in range(2, 5)]}
+    assert results("world government database")[0]["title"] == (
+        "What the Open Collective Intelligence database says about Need for world government")
+
+
+def test_two_issues_holding_as_much_keep_the_searchs_own_order(stub):
+    world(stub)
+    stub.digests[("issue", "need for world government")] = {**DUPLICATE, "issues": [
+        {"name": "Need for world government", "people_claiming": 1}]}
     assert results("government")[0]["title"] == "What the Open Collective Intelligence database says about World government"
 
 

@@ -26,8 +26,8 @@ With one statement posted under a new issue "World government" (as John's phone 
 ## The four commits
 
 1. **The find.** `door_search.results` reads up to three issues, picked as Ask picks them (`ask.pick_issues`).
-   The issue whose name holds the most of the question's words leads; between equals, one with nothing under it
-   (no solution, no evidence, at most one person claiming) comes after one in use; then the search's order. Each
+   The issue whose name holds the most of the question's words leads; between equals, the one the database holds
+   more on comes first (changed 16 December after the Hanami check below); then the search's order. Each
    other issue gets one result. "database", "site", "website" and their plurals join `search.STOP_WORDS`. The
    site's own name does not: "collective intelligence" may be what a question is about. Items are read at 16,000
    characters before the results are cut.
@@ -116,10 +116,27 @@ this did not. Speed on a phone was not measured. So the summary is not yet known
   statements) read one item, as before.
 * `oci-lfm3-1.7b` was added to Ollama on this computer for the runs. `ollama rm oci-lfm3-1.7b` removes it.
 
+## The Hanami check (16 December 2026)
+
+Hanami 0.39.0 with LFM3 Omni in the emulator (Search at `http://localhost:8004/mcp/search`, MCP server OCIpost at `/mcp/post`, through `adb reverse`), a local site on port 8004 and the disposable database on port 7688 holding the sample record, a local test account and its key. Each question in a new chat. Nothing ran against the live site.
+
+| Site and database | "What does the database say about government?" | "... about world government?" |
+|---|---|---|
+| `main`, with a duplicate "World government" (one statement, one solution) as John's post made it | 3 of 3: one sentence on World government and its one solution | 2 of 3 the same sentence; 1 showed links and no answer |
+| This branch as first pushed, same database | The duplicate still led: it holds a solution, so it was not "nothing under it". Answers named World government first; 2 of 3 went on to the other solutions with counts | 2 of 3 links only, 1 the one sentence |
+| This branch with the new tie-break (the issue holding more leads), same database | 3 of 3 written, each led by World government again; LFM3 Omni builds on the name that matches the question, even as the fifth result | 3 of 3 written; 1 gave the three leading solutions with counts |
+| The same, after the two issues were merged in the back room | 3 of 3: "Need for world government ... claimed by 2 people, with 13 solutions proposed", the three leading solutions with approve and oppose counts, the evidence | 3 of 3: the three leading solutions with counts and the evidence |
+
+So the summary does what it was for once the duplicate is gone, and the tie-break alone is not enough while it is there. Hanami searches with its own words ("world government database Open Collective Intelligence"), not the question as typed.
+
+**Posting.** "Post this statement to the database: The first step toward world government is a global referendum to ratify the principles of the UDHR and the Earth Charter." The form held issue "world government", no solutions, no evidence. After Approve, Hanami showed under "Action complete": "Added to the database under the issue already there, "Need for world government"." with the issue's address and "To check or change it on the website, open" the post's Edit address. The post is under Need for world government in the database. The Edit address is plain text in Hanami: a tap opens nothing, so it has to be copied.
+
+**Editing does not remove a duplicate issue.** Changing the post's issue on the website's Edit page, and its solution's "for issue", leaves "World government" in the database, held by the post's `HAVE_PROPOSED` link, which edits and deletes keep by design (review M9). Merge under Tidy this issue, from "Need for world government", removed it and moved its solution across. That is the way for John's live duplicate.
+
 ## Restart prompt
 
 > Read `CLAUDE.md`, `docs/code-map.md`, `docs/door.md` and `docs/handoffs/2026-12-15-door-better-finds.md`. The
-> branch `door-better-finds` holds four changes to the door for phone apps and is not merged. Next is the
-> emulator check named under "Left": Hanami's newest release with LFM3 Omni against a local site on this branch
-> and the disposable database, never the live site. Record the runs in a new handoff note. Do not merge, push to
+> branch `door-better-finds` holds four changes to the door for phone apps and is not merged. The
+> emulator check is done (see "The Hanami check"). Next: the builder's decision on merging, and John's yes on the
+> wording a member reads. Do not merge, push to
 > `main` or set anything on Render without the builder's word in that session.
