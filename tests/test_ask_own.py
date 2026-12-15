@@ -246,6 +246,17 @@ def test_solutions_that_share_the_lead_are_named_together(record):
         "No solution in the database has been approved by anyone yet."]
 
 
+def test_a_tally_in_johns_own_words_counts_the_whole_database(record):
+    # John, 14 December 2026: "has received" went to the language model, its "received" taken for an issue's name.
+    record.found = [{"label": "Solution", "key": "carbon tax", "name": "Carbon tax"}]
+    whole = texts(ask_own.answer("Which proposed solution has the most approval?", [], ADA))
+    for question in ("Which proposed solution has received the most approval?",
+                     "Which proposed solutions have received the most approval",
+                     "Which solution has gotten the most approvals?",
+                     "Which solution has earned the most support so far?"):
+        assert texts(ask_own.answer(question, [], ADA)) == whole, question
+
+
 def test_a_tally_inside_an_issue_by_its_page_or_by_its_name(record):
     on_page = ask_own.answer("Which solutions have the most approvals?", [], ADA, issue=CLIMATE)
     assert texts(on_page)[0].startswith("Among the solutions proposed for Global climate coordination, Carbon tax has")

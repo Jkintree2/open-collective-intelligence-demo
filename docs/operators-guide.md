@@ -334,7 +334,7 @@ The three guiding documents can be asked about too. A question that names the De
 
 The site answers both kinds of question itself, straight from the database, without DeepSeek. So they are quick, cost nothing, do not count toward the daily limits below, and work even when DeepSeek is not set up. Questions that have nothing to do with the database, such as "What time is it?", still get "The database does not say anything about this yet."
 
-On the page, the questions and answers of one visit read from the top down like a conversation: the first on top, and each new one under it.
+On the page, the newest question and answer of a visit are on top, right under the box, with the earlier ones below.
 
 The site can be asked about itself too, for now only by the people Home is on for (the preview). For them, while the About page is on, the language model is given the About page's text above the three documents, so a question such as "Which language model is being used by the prototype?" or "Where does this site run?" is answered from it, and the source reads "About this site.", linked to the About page. Whatever you change in that text changes the answers too: the site's description lives in `app/templates/_about_site.html` in the repository.
 

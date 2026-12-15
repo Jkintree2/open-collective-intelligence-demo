@@ -66,7 +66,8 @@ _TALLIES = (("opposed", re.compile(r"\boppos\w*", re.I), _SOLUTIONS),
             ("approved", re.compile(r"\b(?:approv\w*|support\w*|popular)\b", re.I), _SOLUTIONS))
 # What a tally question says besides the issue it may name.
 _TALLY_WORDS = re.compile(rf"\b(?:most|highest|greatest|top|{_COUNTED}|propos\w*|has|have|had|got|gets?|currently|"
-                          r"now|far|overall|database|whole|entire|all|one|ones|any|there|here)\b", re.IGNORECASE)
+                          r"receiv\w*|gotten|getting|earn\w*|gain\w*|garner\w*|attract\w*|drawn|drew|won|wins?|"
+                          r"been|amount|number|count|now|far|overall|database|whole|entire|all|one|ones|any|there|here)\b", re.IGNORECASE)
 
 # The guiding documents a post may cite, by Ask's ids (D2 the Declaration, D3 the Charter, D1 the purpose).
 _NAMED = (("D2", re.compile(r"\b(?:udhr|universal\s+declaration)\b", re.I), "the Universal Declaration of Human Rights"),
