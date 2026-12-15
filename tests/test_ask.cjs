@@ -112,8 +112,8 @@ test('the last three questions go with the next one, never the answers', async (
   p.ask('five?');
   assert.deepEqual(p.requests.at(-1).body, {question: 'five?', earlier: ['two?', 'three?', 'four?'], issue: null});
   assert.equal(JSON.stringify(p.requests.at(-1).body).includes('Two writers'), false);
-  // 14 December 2026: the turns read as a conversation, the first on top and each new one under it.
-  assert.deepEqual(p.answers.children.map(block => block.find('ask-question').textContent), ['one?', 'two?', 'three?', 'four?']);
+  // John, 14 December 2026: the newest turn on top.
+  assert.deepEqual(p.answers.children.map(block => block.find('ask-question').textContent), ['four?', 'three?', 'two?', 'one?']);
 });
 
 test('an answer about the asker is theirs alone: shown, sent with the next question, never listed', async () => {

@@ -1463,4 +1463,4 @@ Asked on an issue's page, or naming an issue ("Which solution for homelessness h
 
 **What is kept.** An answer about the asker is theirs alone: it is never kept, never listed under the box, on Home or on My posts, and has no page of its own. Their own anonymous posts are counted and shown to them as "Anonymous", as on My posts. A tally is kept and listed like any other answered question.
 
-**The order of a visit's answers** (14 December 2026). Under the box, the answers of a visit read as a conversation: the first question on top and each new one under it, brought into view when it arrives. Until then the newest was put on top, so "Tell me more" sat above the answer it followed. This document never set the order; the page script and its test did. The lists of kept questions stay newest first.
+**The order of a visit's answers** (John, 14 December 2026). Under the box, the newest answer of a visit is on top, right under the box, and the earlier ones below it. For one day (14 December) they read oldest first; John asked for the newest on top again. The lists of kept questions are newest first too.

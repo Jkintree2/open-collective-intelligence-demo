@@ -59,14 +59,18 @@ _MORE = re.compile(r"\b(?:more|all|everything|rest)\b", re.IGNORECASE)
 _COUNTED = r"(?:approv\w*|support\w*|oppos\w*|discuss\w*|talked|active|posts?|popular)"
 _MOST = re.compile(rf"\b(?:most|highest|greatest|top)\s+(?:\w+\s+){{0,2}}?{_COUNTED}"
                    rf"|\b{_COUNTED}\s+(?:by\s+|about\s+)?(?:the\s+)?most\b", re.IGNORECASE)
-_NOT_A_TALLY = re.compile(r"\b(?:why|how\s+come|reasons?|because|should|would|could)\b", re.IGNORECASE)
+# "Who has approved the most solutions?" counts people, not solutions: left to the language model.
+_NOT_A_TALLY = re.compile(r"\b(?:why|how\s+come|reasons?|because|should|would|could|who|whom|whose|"
+                          r"(?:which|what)\s+(?:person|people|persons|member|members|writer|writers|one\s+of\s+us))\b",
+                          re.IGNORECASE)
 _TALLIES = (("opposed", re.compile(r"\boppos\w*", re.I), _SOLUTIONS),
             ("discussed", re.compile(r"\b(?:discuss\w*|talked|active|posts?)\b", re.I),
              re.compile(r"\bissues?\b", re.I)),
             ("approved", re.compile(r"\b(?:approv\w*|support\w*|popular)\b", re.I), _SOLUTIONS))
 # What a tally question says besides the issue it may name.
 _TALLY_WORDS = re.compile(rf"\b(?:most|highest|greatest|top|{_COUNTED}|propos\w*|has|have|had|got|gets?|currently|"
-                          r"now|far|overall|database|whole|entire|all|one|ones|any|there|here)\b", re.IGNORECASE)
+                          r"receiv\w*|gotten|getting|earn\w*|gain\w*|garner\w*|attract\w*|drawn|drew|won|wins?|"
+                          r"been|amount|number|count|now|far|overall|database|whole|entire|all|one|ones|any|there|here)\b", re.IGNORECASE)
 
 # The guiding documents a post may cite, by Ask's ids (D2 the Declaration, D3 the Charter, D1 the purpose).
 _NAMED = (("D2", re.compile(r"\b(?:udhr|universal\s+declaration)\b", re.I), "the Universal Declaration of Human Rights"),

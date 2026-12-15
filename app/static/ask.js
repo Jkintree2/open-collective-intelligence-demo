@@ -1,7 +1,7 @@
 // Phase 3: ask the record, on /ask and in the box on each issue page (04_interface.md, "Ask the
 // record"). Without this file the box is a plain form that posts to /ask. With it the answer shows in
-// place, under the box, in the order asked, so a visit reads as a conversation from the top down (14 December
-// 2026; until then the newest was on top), and the visit's last three questions on this page go with the
+// place, under the box, newest first (John, 14 December 2026, after a day of oldest first), and the visit's
+// last three questions on this page go with the
 // next one (never the answers). The server keeps an answered question with its answer for the list under
 // the box (never who asked), and the list links to it. Every piece of text is set as text, never as markup.
 (() => {
@@ -134,9 +134,7 @@
     // An answer from the whole database (John, 13 November 2026) is not a question about this page's item.
     // An answer about the asker (14 December 2026) is theirs alone: never kept, so never listed.
     if (data.status === 'answered' && !data.follow_up && !data.widened && !data.personal) listed(box, question, data.question_id);
-    const block = answerBlock(question, data);
-    answers.append(block);  // oldest first: each turn under the one before it
-    if (block.scrollIntoView) block.scrollIntoView({block: 'nearest'});
+    answers.prepend(answerBlock(question, data));  // newest first, right under the box
     return data;
   }
 
