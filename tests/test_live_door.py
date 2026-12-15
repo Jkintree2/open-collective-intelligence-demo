@@ -130,8 +130,8 @@ def test_what_was_posted_is_found_and_opened_and_an_anonymous_writer_stays_unnam
         call(writer, "open_item", link="/issues/no%20such%20issue")
 
 
-def test_a_search_setting_gets_the_proposed_solution_first_and_no_name_for_an_anonymous_writer(live_graph, writer):
-    """GET /mcp/search's results, against a real database: the same finds, the solution first."""
+def test_a_search_setting_gets_the_summary_then_the_solution_and_no_name_for_an_anonymous_writer(live_graph, writer):
+    """GET /mcp/search's results, against a real database: the same finds, the summary first, then the solution."""
     from app import door_search
     call(writer, "post_statement", text="The council should build homes itself.", issue="Affordable housing",
          solutions=["Build more social housing"])
@@ -139,10 +139,16 @@ def test_a_search_setting_gets_the_proposed_solution_first_and_no_name_for_an_an
          anonymous=True)
     live_graph.driver().execute_query("CALL db.awaitIndexes(60)", database_=live_graph.database())
     found = door_search.results(writer, "affordable housing rents", site_url=SITE, site_name="Test site")
-    assert found[0]["title"] == "Solution proposed in the database for Affordable housing: Build more social housing"
-    assert found[0]["content"].startswith("People using Test site proposed this solution: Build more social housing.")
-    assert found[0]["url"] == "https://record.example/solutions/build%20more%20social%20housing"
-    assert "The council should build homes itself." in found[0]["content"]
+    assert found[0]["title"] == "What the Test site database says about Affordable housing"
+    assert found[0]["content"] == (
+        # Two: an account's anonymous statements count apart from its named ones (D2), here as on the issue's page.
+        "In the Test site database, 2 people claim the issue of Affordable housing. 1 solution has been proposed: "
+        "Build more social housing (approved by 0, opposed by 0). No evidence has been given yet.")
+    assert found[0]["url"] == "https://record.example/issues/affordable%20housing"
+    assert found[1]["title"] == "Solution proposed in the database for Affordable housing: Build more social housing"
+    assert found[1]["content"].startswith("People using Test site proposed this solution: Build more social housing.")
+    assert found[1]["url"] == "https://record.example/solutions/build%20more%20social%20housing"
+    assert "The council should build homes itself." in found[1]["content"]
     assert 1 < len(found) <= 5 and all(row["url"].startswith(SITE + "/") for row in found)
     landlord = next(row for row in found if "landlord" in row["content"])
     assert landlord["title"].startswith("Statement by Anonymous, ") and "Ada" not in landlord["title"]
