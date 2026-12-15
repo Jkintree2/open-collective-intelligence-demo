@@ -91,9 +91,11 @@ def source_of(graph, person):
 def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, writer):
     out = call(writer, "post_statement", text="Rents in my street have doubled.", issue="Affordable housing",
                solutions=["Build more social housing"], evidence=["https://example.org/rents"])
-    assert out == "Added to the database. https://record.example/issues/affordable%20housing"
     assert source_of(live_graph, writer.key) == ["door"]
     (mine,) = graph_own_posts.my_posts(writer.key, 10)
+    # The answer gives the address of this statement's own Edit page, by the id it was saved with.
+    assert out == ("Added to the database. https://record.example/issues/affordable%20housing"
+                   f" To check or change it on the website, open https://record.example/posts/{mine['id']}/edit")
     assert mine["text"] == "Rents in my street have doubled." and mine["display_name"] == "Ada Tester"
     changed = resolve_payload(CardPayload.model_validate({"issues": [{"name": "Affordable housing"}]}),
                               live_graph.candidates())
@@ -104,7 +106,9 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, wri
 
 
 def test_a_statement_sent_as_written_is_kept_with_no_form(live_graph, writer):
-    assert call(writer, "post_statement", text="Rents doubled.") == "Added to the database. https://record.example/"
+    assert call(writer, "post_statement", text="Rents doubled.").startswith(
+        "Added to the database. https://record.example/ To check or change it on the website, open "
+        "https://record.example/posts/")
     assert source_of(live_graph, writer.key) == ["door"]
     assert live_graph.candidates().issues == {}
 

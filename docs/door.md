@@ -78,7 +78,7 @@ For `solutions` and `evidence`, one text where a list is asked for is taken as a
 
 With `issue`, `solutions` or `evidence`, the statement is saved with that form, by the same rules as the form on the website. A solution or a piece of evidence needs an issue. If a row cannot be kept, nothing is saved and the answer names the row. With only `text`, the statement is saved as written and its form can be completed on the website.
 
-The answer is "Added to the database." with a link. The statement appears on the site like any other, and its writer can edit or delete it there.
+The answer is "Added to the database." with a link to the issue, then "To check or change it on the website, open" and the address of the statement's own Edit page (`/posts/<id>/edit`). A phone app's approval form may not be editable (Hanami's is not), so this is how the writer corrects what the app's language model filled in: the page is the website's own form, already filled, and only the writer can open it, signed in. The statement appears on the site like any other, and its writer can edit or delete it there.
 
 ## The search address
 

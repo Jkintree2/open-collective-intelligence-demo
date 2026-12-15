@@ -280,14 +280,17 @@ def test_a_statement_with_a_form_is_resolved_and_written_as_a_door_post(stub_wri
         ("Build more social housing", "affordable housing", "none")]
     assert [(row["url"], row["stance"], row["target_key"]) for row in resolved.evidence] == [
         ("https://example.org/rents", "supports", "affordable housing"), (None, "supports", "affordable housing")]
-    assert out == "Added to the database. https://record.example/issues/affordable%20housing"
+    assert out == ("Added to the database. https://record.example/issues/affordable%20housing"
+                   " To check or change it on the website, open https://record.example/posts/post-id/edit")
 
 
 def test_a_statement_with_no_form_is_saved_as_written(stub_write):
     out = post({"text": "Rents doubled."})
     (args, kwargs), = stub_write.writes
     assert args[4] == "Rents doubled." and args[5].is_empty and kwargs["source"] == "door"
-    assert out == "Added to the database. https://record.example/"
+    # The form on a phone cannot be changed, so the answer says where the statement's own Edit page is.
+    assert out == ("Added to the database. https://record.example/"
+                   " To check or change it on the website, open https://record.example/posts/post-id/edit")
 
 
 @pytest.mark.parametrize("blank", [{"issue": "", "solutions": [], "evidence": []}, {"issue": None}, {"issue": "  "}])

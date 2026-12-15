@@ -129,7 +129,8 @@ def _summed(key: str, name: str, item: dict, site_name: str, chars: int) -> str:
             if side in about:
                 sides[side].append(piece["name"])
     if sides["supports"]:
-        said.append("Evidence given to support a claim or a solution here: " + _listed(sides["supports"], SUMMARY_EVIDENCE, chars) + ".")
+        said.append("Evidence given to support a claim or a solution here: "
+                    + _listed(sides["supports"], SUMMARY_EVIDENCE, chars) + ".")
     if sides["refutes"]:
         said.append("Evidence given to refute one: " + _listed(sides["refutes"], SUMMARY_EVIDENCE, chars) + ".")
     if not sides["supports"] and not sides["refutes"]:

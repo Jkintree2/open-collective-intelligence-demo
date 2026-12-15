@@ -260,8 +260,8 @@ _RUN["open_item"] = open_item
 
 
 # post_statement: a statement in the member's name, through the same write the website's form uses, marked
-# source "door". It can be edited and deleted on the website like any other. No evidence check, no place and
-# no follow-up questions: those belong to the website's form.
+# source "door". It can be edited and deleted on the website like any other, and the answer gives the address
+# of its Edit page. No evidence check, no place and no follow-up questions: those belong to the website's form.
 READ_ONLY = "This key can only read. Let it post from My account on the website."
 NO_TEXT = "Please give the statement as text."
 BAD_FORM = "Please give the issue as text, and the solutions and the evidence as lists of text."
@@ -270,6 +270,9 @@ BAD_LINK = ("Please give each link in the evidence as a whole address, like http
 BAD_ANONYMOUS = "Please give anonymous as true or false."
 CHECK_FORM = "Please check the form: "
 ADDED = "Added to the database. "
+# The form on a phone can only be approved or rejected (Hanami), so the answer also gives the address of the
+# statement's own Edit page, where its writer changes it in the website's form (15 December 2026).
+CHANGE_IT = " To check or change it on the website, open "
 FORM_ROWS, FORM_ROW_CHARS = 10, 300
 posts_per_key = KeyedLimit(20, 86400)
 
@@ -326,6 +329,11 @@ def _form(arguments: dict) -> CardPayload:
     return form
 
 
+def edit_link(site_url: str, post_id: str) -> str:
+    """The address of a statement's Edit page, which only its writer can open."""
+    return f"{site_url.rstrip('/')}/posts/{quote(str(post_id), safe='')}/edit"
+
+
 def _added_link(resolved: ResolvedPayload, site_url: str) -> str:
     if resolved.issues:
         return link(site_url, "Issue", resolved.issues[0]["key"])
@@ -366,16 +374,16 @@ def post_statement(member: DoorMember, arguments: dict, *, site_url: str, reques
         posts_per_key.give_back(member.key)
         raise Refused(LIMIT_REACHED)
     try:
-        graph.merge_post(person_key, name, anonymous, shown, text.strip(), resolved, source="door",
-                         request_id=request_id, one_stance=True,  # a door post is always an account's (D7)
-                         checks=None, place=None)
+        # A door post is always an account's (D7), so it takes one stance.
+        post_id = graph.merge_post(person_key, name, anonymous, shown, text.strip(), resolved, source="door",
+                                   request_id=request_id, one_stance=True, checks=None, place=None)
     except Exception:
         # Nothing was saved, so no turn is taken.
         site_daily.give_back()
         auth.post_spacing.give_back(person_key)
         posts_per_key.give_back(member.key)
         raise
-    return ADDED + _added_link(resolved, site_url)
+    return ADDED + _added_link(resolved, site_url) + CHANGE_IT + edit_link(site_url, post_id)
 
 
 TOOLS.append({
