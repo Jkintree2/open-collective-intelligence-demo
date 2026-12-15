@@ -103,6 +103,8 @@ def test_a_question_about_the_asker_is_recognised(question, facets, status):
     ("Which issue is most discussed?", "discussed"),
     ("What is the most discussed issue?", "discussed"),
     ("Which issue has the most posts?", "discussed"),
+    ("Which issue has been discussed the most?", "discussed"),
+    ("Which issue has received the most posts?", "discussed"),
 ])
 def test_a_tally_is_recognised(question, which):
     intent = ask_own.read(question)
@@ -111,6 +113,8 @@ def test_a_tally_is_recognised(question, which):
 
 @pytest.mark.parametrize("question", [
     "Why do people oppose these solutions?",
+    "Who has approved the most solutions?",  # counts people, not solutions
+    "Which person has proposed the most approved solutions?",
     "I support a carbon tax. What do others think?",
     "I oppose the veto.",
     "What should I do about climate change?",
@@ -255,6 +259,12 @@ def test_a_tally_in_johns_own_words_counts_the_whole_database(record):
                      "Which solution has gotten the most approvals?",
                      "Which solution has earned the most support so far?"):
         assert texts(ask_own.answer(question, [], ADA)) == whole, question
+    # The new words leave an issue's name to be found, and a real leftover word still goes to the language model.
+    record.found = [{"label": "Issue", "key": "climate", "name": "Global climate coordination"}]
+    assert texts(ask_own.answer("Which solution for climate coordination has earned the most support?", [], ADA)) \
+        == texts(ask_own.answer("Which solution has the most approval?", [], ADA, issue=CLIMATE))
+    record.found = []
+    assert ask_own.answer("Which solution has received the most approval in Europe?", [], ADA) is None
 
 
 def test_a_tally_inside_an_issue_by_its_page_or_by_its_name(record):

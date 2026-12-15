@@ -59,7 +59,10 @@ _MORE = re.compile(r"\b(?:more|all|everything|rest)\b", re.IGNORECASE)
 _COUNTED = r"(?:approv\w*|support\w*|oppos\w*|discuss\w*|talked|active|posts?|popular)"
 _MOST = re.compile(rf"\b(?:most|highest|greatest|top)\s+(?:\w+\s+){{0,2}}?{_COUNTED}"
                    rf"|\b{_COUNTED}\s+(?:by\s+|about\s+)?(?:the\s+)?most\b", re.IGNORECASE)
-_NOT_A_TALLY = re.compile(r"\b(?:why|how\s+come|reasons?|because|should|would|could)\b", re.IGNORECASE)
+# "Who has approved the most solutions?" counts people, not solutions: left to the language model.
+_NOT_A_TALLY = re.compile(r"\b(?:why|how\s+come|reasons?|because|should|would|could|who|whom|whose|"
+                          r"(?:which|what)\s+(?:person|people|persons|member|members|writer|writers|one\s+of\s+us))\b",
+                          re.IGNORECASE)
 _TALLIES = (("opposed", re.compile(r"\boppos\w*", re.I), _SOLUTIONS),
             ("discussed", re.compile(r"\b(?:discuss\w*|talked|active|posts?)\b", re.I),
              re.compile(r"\bissues?\b", re.I)),
