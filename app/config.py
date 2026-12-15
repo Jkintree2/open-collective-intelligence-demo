@@ -25,6 +25,9 @@ HOME_SENTENCE = (
     "Write what you think, or ask a question, about an issue that matters to you. Your issue, your claim, and any "
     "evidence and solution will be pulled out for you to check, then added to a database everyone here shares."
 )
+# Looking without an account: the address the guest band asks newcomers to write to (GUEST_CONTACT_EMAIL). John
+# publishes it in ROADMAP.md.
+DEFAULT_GUEST_CONTACT_EMAIL = "jkintree@gmail.com"
 DEFAULT_LLM_BASE_URL = "https://api.deepseek.com"
 DEFAULT_LLM_MODEL = "deepseek-v4-flash"
 
@@ -76,6 +79,11 @@ class Settings:
     # v0.4, the door for phone apps (POST /mcp and the key on My account): off unless DOOR_ENABLED is set, and
     # never on without accounts, since a key belongs to a member.
     door_enabled: bool = False
+    # Looking without an account (15 December 2026): a signed-out visitor may read the Issues list, the issue,
+    # solution and evidence pages and About, with no member names. Off unless GUEST_VIEW_ENABLED is set, and never
+    # on without accounts.
+    guest_view_enabled: bool = False
+    guest_contact_email: str = DEFAULT_GUEST_CONTACT_EMAIL
 
     @property
     def is_local(self) -> bool:
@@ -162,6 +170,8 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         home_enabled=_mode(env, "HOME_ENABLED"),
         home_preview=_emails(env, "HOME_PREVIEW"),
         door_enabled=_on(env, "DOOR_ENABLED") and accounts_enabled,
+        guest_view_enabled=_on(env, "GUEST_VIEW_ENABLED") and accounts_enabled,
+        guest_contact_email=(env.get("GUEST_CONTACT_EMAIL") or "").strip() or DEFAULT_GUEST_CONTACT_EMAIL,
     )
 
 

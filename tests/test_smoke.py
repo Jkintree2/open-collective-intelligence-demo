@@ -8,7 +8,7 @@ STATIC = {"app.css": b"body {}", "card.js": b"// card"}
 
 
 def site(static=STATIC, version=None, cookie_ok="good", gate=lambda path: "/sign-in?next=" + path,
-         about=False, ask=False, head=True, my_heading="My statements"):
+         about=False, ask=False, head=True, my_heading="My statements", guest=None):
     seen = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -33,6 +33,10 @@ def site(static=STATIC, version=None, cookie_ok="good", gate=lambda path: "/sign
             if cookie == f"oci_member={cookie_ok}" or ask == "open":
                 return httpx.Response(200, text='<h1 id="ask-title">Ask the database</h1>')
             return httpx.Response(303, headers={"location": "https://site.example/sign-in?next=/ask"})
+        if path == "/issues" and guest is not None and not cookie:
+            return httpx.Response(200, text=guest)
+        if path == "/robots.txt" and guest is not None:
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
         if path in GATED:
             if cookie == f"oci_member={cookie_ok}":
                 pages = {"/": "Recent posts", "/issues": "Issues", "/my-statements": f"<h1>{my_heading}</h1>",
@@ -112,3 +116,32 @@ def test_my_statements_may_read_my_posts_when_home_is_on_for_the_smoke_account()
     assert failed(run(client, STATIC, cookie="good")) == []
     client, _ = site(my_heading="Something else")
     assert failed(run(client, STATIC, cookie="good")) == ["/my-statements signed in"]
+
+
+GUEST_PAGE = ('<meta name="robots" content="noindex"><h1>Issues</h1>'
+              "<p>You are looking around without an account. To post, approve or ask a question, write to John.</p>")
+
+
+def test_the_issues_page_may_open_for_guests_with_the_band_and_noindex():
+    """GUEST_VIEW_ENABLED (15 December 2026): signed out, /issues opens as a guest's page; the line says so."""
+    client, _ = site(guest=GUEST_PAGE)
+    checks = run(client, STATIC, guest=True)
+    assert failed(checks) == []
+    assert "/issues signed out opens as a guest (guest view on)" in names(checks)
+    assert "/robots.txt keeps search engines out (guest view on)" in names(checks)
+    assert "/issues signed out goes to sign in" not in names(checks)
+
+
+def test_the_guest_view_switched_on_by_mistake_or_lost_fails():
+    """Fable's review, 15 December 2026: the check says which way the switch should be, and a mismatch fails."""
+    client, _ = site(guest=GUEST_PAGE)
+    assert failed(run(client, STATIC)) == ["/issues signed out goes to sign in"]
+    client, _ = site()
+    assert failed(run(client, STATIC, guest=True)) == ["/issues signed out opens as a guest (guest view on)",
+                                                        "/robots.txt keeps search engines out (guest view on)"]
+
+
+def test_an_issues_page_open_signed_out_without_the_band_or_noindex_fails():
+    for page in ("<h1>Issues</h1>", GUEST_PAGE.replace('<meta name="robots" content="noindex">', "")):
+        client, _ = site(guest=page)
+        assert failed(run(client, STATIC, guest=True)) == ["/issues signed out opens as a guest (guest view on)"]

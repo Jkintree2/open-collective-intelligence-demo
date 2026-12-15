@@ -5,13 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site_name }}{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
-  <script src="/static/once.js?v={{ asset_version }}" defer></script>
+  <script src="/static/once.js?v={{ asset_version }}" defer></script>{% if guest %}
+  <meta name="robots" content="noindex">{% endif %}
 </head>
 <body>
   <header class="site-header">
-    <a class="site-name" href="/">{{ site_name }}</a>
-    {% block nav %}{% set home = home_on(request) %}<nav><a href="/">{{ "Home" if home else "Write" }}</a><a href="/issues">Issues</a>{% if switches().ask and not home %}<a href="/ask">Ask</a>{% endif %}{% if member %}<a href="/people">Enter a person</a>{% if home %}<a href="/my-posts">My posts</a>{% else %}<a href="/my-statements">My statements</a>{% endif %}<a href="/account">My account</a>{% endif %}{% if switches().about %}<a href="/about">About</a>{% endif %}</nav>{% endblock %}
-  </header>
+    <a class="site-name" href="{{ '/issues' if guest else '/' }}">{{ site_name }}</a>
+    {% block nav %}{% if guest %}<nav><a href="/issues">Issues</a>{% if switches().about %}<a href="/about">About</a>{% endif %}<a href="/sign-in?next={{ guest_next }}">Sign in</a></nav>{% else %}{% set home = home_on(request) %}<nav><a href="/">{{ "Home" if home else "Write" }}</a><a href="/issues">Issues</a>{% if switches().ask and not home %}<a href="/ask">Ask</a>{% endif %}{% if member %}<a href="/people">Enter a person</a>{% if home %}<a href="/my-posts">My posts</a>{% else %}<a href="/my-statements">My statements</a>{% endif %}<a href="/account">My account</a>{% endif %}{% if switches().about %}<a href="/about">About</a>{% endif %}</nav>{% endif %}{% endblock %}
+  </header>{% block guest_band %}{% if guest %}
+  {#- Looking without an account (GUEST_VIEW_ENABLED): client facing, a draft for John (04_interface.md). #}
+  <aside class="guest-band" aria-label="Looking around">
+    <p>You are looking around without an account. To post, approve or ask a question, write to John Kintree at <a href="mailto:{{ guest_contact }}">{{ guest_contact }}</a> and ask to be entered.</p>
+    <p>Already have an account? <a href="/sign-in?next={{ guest_next }}">Sign in</a></p>
+  </aside>{% endif %}{% endblock %}
   <main class="column">
     {% block content %}{% endblock %}
   </main>

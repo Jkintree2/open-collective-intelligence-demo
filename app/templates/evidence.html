@@ -12,7 +12,7 @@
 <nav class="issue-menu" aria-label="On this page">
   <a href="#speaks-to">Supports or refutes ({{ evidence.targets|length }})</a>
   {% if evidence.evidence %}<a href="#evidence">Evidence ({{ evidence.evidence|length }})</a>{% endif %}
-  {% if switches().ask %}{% if not home_asks(request) %}<a href="#ask-title">Ask</a>{% elif recent_questions %}<a href="#questions">Questions</a>{% endif %}{% endif %}
+  {% if switches().ask and not guest %}{% if not home_asks(request) %}<a href="#ask-title">Ask</a>{% elif recent_questions %}<a href="#questions">Questions</a>{% endif %}{% endif %}
   <a href="#posts">Posts</a>
 </nav>
 
@@ -30,7 +30,7 @@
 {% if refutes %}<p class="ev-label">Refuted by</p><ul class="evidence">{% for item in refutes %}<li>{% include "_evidence_name.html" %}</li>{% endfor %}</ul>{% endif %}
 {% endif %}
 
-{% if switches().ask %}{% set ask_evidence = evidence %}{% include "_ask.html" %}
+{% if switches().ask and not guest %}{% set ask_evidence = evidence %}{% include "_ask.html" %}
 {% endif %}<section class="feed">
   <h2 id="posts">Posts about this evidence</h2>
   {% for post in posts %}

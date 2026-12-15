@@ -6,7 +6,9 @@ posted, signed in, read by the model or written to the record, so it is safe aga
 Signed out it checks the sign-in page, that every page behind it sends you there, the back room's
 password prompt, and that the served scripts and style are exactly the ones in --ref (the hash the
 pages put on their links, and each file's bytes). The pages behind a Phase 3 switch (`/about`, `/ask`)
-pass either way, not found while the switch is off or the page when it is on, and the line says which.
+pass either way, not found while the switch is off or the page when it is on, and the line says which. So does
+/issues with GUEST_VIEW_ENABLED: signed out it either sends you to sign in or, switched on, opens with the guest
+band and noindex.
 It also sends the HEAD check UptimeRobot's free monitors send, to /health and to /.
 With OCI_SMOKE_COOKIE set to an `oci_member` cookie copied from a signed-in browser, it also opens the
 signed-in pages. The cookie is never printed.
@@ -25,6 +27,10 @@ import httpx
 
 # Pages that need someone signed in; signed out, each one sends the reader to sign in.
 GATED = ("/", "/issues", "/people", "/my-statements", "/account", "/changes")
+# Looking without an account (GUEST_VIEW_ENABLED): signed out, these may open as a guest's page, which must carry
+# the band and noindex; switched off they send you to sign in like the rest.
+GUEST_OPEN = ("/issues",)
+GUEST_MARKS = ("You are looking around without an account.", '<meta name="robots" content="noindex">')
 # /my-statements reads "My posts" for an account Home is on for (v0.3, John, 7 November): either heading passes.
 SIGNED_IN = {"/": ("Recent posts",), "/issues": ("Issues",),
              "/my-statements": ("<h1>My statements</h1>", "<h1>My posts</h1>"), "/account": ("<h1>My account</h1>",)}
@@ -67,7 +73,10 @@ def _switched(name: str, response: httpx.Response, on: bool) -> Check:
     return Check(f"{name} (switched on)", on, f"answered {response.status_code}")
 
 
-def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = None) -> list[Check]:
+def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = None,
+        guest: bool = False) -> list[Check]:
+    """`guest` says whether GUEST_VIEW_ENABLED should be on: the guest pages must then open with the band and
+    noindex, and otherwise must send to sign in, so a switch set by mistake (or lost) fails the check."""
     checks: list[Check] = []
     sign_in = client.get("/sign-in", timeout=WAKE_SECONDS)
     checks.append(Check("sign-in page", sign_in.status_code == 200 and "Sign in" in sign_in.text,
@@ -82,8 +91,18 @@ def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = Non
                             f"answered {response.status_code}" if response.status_code != 200 else "differs from the commit"))
     for path in GATED:
         response = client.get(path)
+        if path in GUEST_OPEN and guest:
+            checks.append(Check(f"{path} signed out opens as a guest (guest view on)",
+                                response.status_code == 200 and all(mark in response.text for mark in GUEST_MARKS),
+                                f"answered {response.status_code}" if response.status_code != 200
+                                else "no guest band or no noindex"))
+            continue
         checks.append(Check(f"{path} signed out goes to sign in", _sends_to_sign_in(response),
                             f"answered {response.status_code}"))
+    if guest:
+        robots = client.get("/robots.txt")
+        checks.append(Check("/robots.txt keeps search engines out (guest view on)",
+                            robots.status_code == 200 and "Disallow: /" in robots.text, f"answered {robots.status_code}"))
     health = client.head("/health")
     checks.append(Check("HEAD /health (the uptime monitors' check)", health.status_code == 200,
                         f"answered {health.status_code}"))
@@ -115,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only checks on a deployed site.")
     parser.add_argument("--url", default=os.environ.get("SITE_URL"), help="the site's address (default SITE_URL)")
     parser.add_argument("--ref", default="origin/main", help="the commit the site should be running")
+    parser.add_argument("--guest", choices=("on", "off"), default="off",
+                        help="whether GUEST_VIEW_ENABLED should be on (default off): a mismatch fails")
     args = parser.parse_args(argv)
     if not args.url or urlsplit(args.url).scheme not in ("http", "https"):
         print("Give the site's address with --url, or set SITE_URL.")
@@ -128,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     with httpx.Client(base_url=args.url.rstrip("/"), follow_redirects=False, timeout=20,
                       headers={"User-Agent": "oci-smoke-check"}) as client:
         try:
-            checks = run(client, static, cookie)
+            checks = run(client, static, cookie, guest=args.guest == "on")
         except httpx.RequestError as exc:
             print(f"FAIL  the site did not answer ({type(exc).__name__})")
             return 1
