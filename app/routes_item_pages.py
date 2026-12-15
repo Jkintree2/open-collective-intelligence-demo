@@ -115,7 +115,7 @@ def solution_page(request: Request, key: str) -> Response:
     return page(request, "solution.html", {
         "solution": solution, "crumbs": solution_crumbs(solution),
         "posts": _posts(request, graph_item_pages.solution_posts(key, FEED_LIMIT)),
-        "recent_questions": _recent(request, solution_key=key)})
+        "recent_questions": _recent(request, solution_key=key)}, private=True)
 
 
 @router.get("/evidence/{key}", dependencies=[Depends(allow_guest)])
@@ -141,4 +141,4 @@ def evidence_page(request: Request, key: str) -> Response:
         "evidence": evidence, "crumbs": evidence_crumbs(evidence), "own_source": own_source,
         "source_note": source_note,
         "posts": _posts(request, graph_item_pages.evidence_posts(key, FEED_LIMIT)),
-        "recent_questions": _recent(request, evidence_key=key)})
+        "recent_questions": _recent(request, evidence_key=key)}, private=True)

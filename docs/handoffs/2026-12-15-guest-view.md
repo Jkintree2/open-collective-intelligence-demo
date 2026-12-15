@@ -71,3 +71,13 @@ now every page needed an account, and John enters each person through "Enter a p
   the sign-in page gets noindex and the link but not the band; `/` stays closed and sends guests to sign in.
 * A post's own text can still hold a name its writer typed into it, and a seed or fixture post can too. That is
   the statement itself, shown as written.
+
+## After the review (15 December 2026)
+
+A second review before merge asked for three changes, now made:
+
+* `scripts.smoke` takes `--guest on|off` (default `off`) and fails on a mismatch: with `off`, `/issues` signed out must send to sign in; with `on`, it must open with the band and noindex, and `/robots.txt` must disallow all. After John switches the view on, run it with `--guest on`.
+* The four guest pages (`/issues`, `/issues/{key}`, `/solutions/{key}`, `/evidence/{key}`) send `Cache-Control: no-store` (`pages.PRIVATE_HEADERS`), since one address now serves a guest's copy and a member's copy.
+* A guest sees no place under a post (`_decorate_posts`). The operators guide says that names people typed into their own words are shown as written.
+
+Left as they are, known: `robots.txt` disallowing all means crawlers never read the `noindex` (both kept; neither stops a scraper), there is no rate limit on signed-out reads, seed posts read "A member · seed", and signed out `/forgot-password` and the error pages keep the member menu without `noindex`.

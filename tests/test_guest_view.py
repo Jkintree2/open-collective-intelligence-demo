@@ -146,6 +146,8 @@ def test_on_a_guest_reads_the_open_pages_with_the_band_noindex_and_no_names(gues
     # No way to write, approve, oppose or ask from here.
     assert 'class="stance"' not in page and "write-issue" not in page and "stances.js" not in page
     assert "My account" not in page and "Enter a person" not in page
+    # One address, a guest's copy and a member's: never cached (Fable's review, 15 December 2026).
+    assert response.headers.get("cache-control") == "no-store"
 
 
 def test_on_a_guest_reads_the_issue_with_its_counts(guest_on):
@@ -280,3 +282,11 @@ def test_the_switch_is_described_for_john_and_for_the_next_session():
     assert "GUEST_VIEW_ENABLED" in section("CLAUDE.md", "Deploy")
     interface = (ROOT / "docs/planning/04_interface.md").read_text(encoding="utf-8")
     assert "## Looking without an account" in interface and BAND in interface
+
+
+def test_on_a_guest_sees_no_place_under_a_post(guest_on, switch, monkeypatch):
+    """Fable's review, 15 December 2026: with PLACES_ENABLED a post reads its place for members, never for a guest."""
+    switch(guest_view_enabled=True, places_enabled=True)
+    monkeypatch.setattr("app.graph_places.post_places", lambda ids: {i: {"country": "US", "area": "St. Louis"}
+                                                                      for i in ids})
+    assert "St. Louis" not in guest_on.client.get("/issues/veto").text

@@ -441,7 +441,7 @@ On every one of these pages a band under the menu says: "You are looking around 
 
 What a visitor without an account never sees:
 
-* Anyone's name. Everyone taking part joined a closed group, so a post reads "A member" in place of its writer's name, and the lists of who claimed an issue, who proposed a solution and who submitted evidence are left out. The counts stay as they are. A post made anonymously still reads "Anonymous". Emails, countries and postal codes are never shown to anyone, as before.
+* Anyone's name. Everyone taking part joined a closed group, so a post reads "A member" in place of its writer's name, and the lists of who claimed an issue, who proposed a solution and who submitted evidence are left out. The counts stay as they are. A post made anonymously still reads "Anonymous", and the place under a post is left out too. Emails, countries and postal codes are never shown to anyone, as before. Words people wrote themselves are shown as written, so a name someone typed into a statement, or into the name of an issue, solution or piece of evidence, can be read.
 * Home, Write and Ask, approve and oppose, My posts, My statements, My account, Enter a person, the back room, phone app keys, and the lists of questions people asked. Asking for any of them sends the visitor to the sign-in page, as now. Ask stays closed because every question is a call to the language model, which costs money.
 
 Nothing a visitor without an account does is written to the database.

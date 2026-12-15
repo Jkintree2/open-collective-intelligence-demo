@@ -39,7 +39,7 @@ from app.auth import (
     post_spacing,
 )
 from app.config import HOME_SENTENCE, get_settings
-from app.pages import TOO_LONG, WAIT_BEFORE_POSTING, loggable_path, write_notice
+from app.pages import PRIVATE_HEADERS, TOO_LONG, WAIT_BEFORE_POSTING, loggable_path, write_notice
 from app.members import (
     RELOAD_AND_RETRY,
     SIGN_IN_AGAIN,
@@ -243,7 +243,7 @@ def _decorate_posts(posts: list[dict], me: str | None = None, guest: bool = Fals
         flag = flags.get(post["id"], {})
         post["mine"] = bool(flag.get("mine")) and not post.get("seed")
         post["edited"] = flag.get("edited_at") is not None
-        if post["id"] in placed:
+        if post["id"] in placed and not guest:  # a guest sees no place either (Fable's review, 15 December)
             post["place"] = places.place_text(placed[post["id"]]["country"], placed[post["id"]]["area"])
         rows = structure.get(post["id"], [])
         chips: dict[tuple[str, str], dict] = {}
@@ -403,7 +403,8 @@ def issues_page(request: Request, sort: str = Query("people"), q: str = Query(""
         results = search.run(words, lambda posts: _decorate_posts(posts, me=member_key(request),
                                                                   guest=is_guest(request)))
         return templates.TemplateResponse(request, "issues.html", {
-            "issues": [], "sort": sort, "sorts": SORTS, "q": words, "results": results, "near": near})
+            "issues": [], "sort": sort, "sorts": SORTS, "q": words, "results": results, "near": near},
+            headers=PRIVATE_HEADERS)
     grouped = graph.group_issues(graph.list_issues(), sort)
     for issue in grouped:
         issue["line"] = count_line(issue)
@@ -416,7 +417,8 @@ def issues_page(request: Request, sort: str = Query("people"), q: str = Query(""
                              "by": "area" if near["area_key"] else "country", "issues": len(grouped),
                              "latency_ms": round((time.monotonic() - started) * 1000)}))
     return templates.TemplateResponse(request, "issues.html", {
-        "issues": grouped, "sort": sort, "sorts": SORTS, "q": "", "results": None, "near": near})
+        "issues": grouped, "sort": sort, "sorts": SORTS, "q": "", "results": None, "near": near},
+        headers=PRIVATE_HEADERS)
 
 
 @app.get("/issues/{key}", response_class=HTMLResponse, dependencies=[Depends(allow_guest)])
@@ -447,6 +449,7 @@ def issue_page(request: Request, key: str) -> Response:
             # A guest never reads the kept questions (nor Ask, which costs a call to the language model).
             "recent_questions": recent_questions(key) if settings.ask_enabled and not guest else [],
         },
+        headers=PRIVATE_HEADERS,  # one address, a guest's copy and a member's: never cached (Fable, 15 December)
     )
 
 
