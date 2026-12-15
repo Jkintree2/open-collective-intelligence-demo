@@ -1,15 +1,16 @@
 """GitHub issue 55 (John, 30 October 2026): a page for each solution (/solutions/<key>) and each piece of
 evidence (/evidence/<key>), each with a Write link at the top, as an issue page has. Reached from the chips
 under posts, the names on issue pages, search on the Issues page, My statements and the sources under an
-answer. An unknown key goes to the Issues page, as an unknown issue does."""
+answer. An unknown key goes to the Issues page, as an unknown issue does. With GUEST_VIEW_ENABLED a signed-out
+visitor may read both, as a guest: no names, no Ask and no kept questions (app/guest.py)."""
 
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import config, confidence, graph_evidence, graph_item_pages
-from app.members import member_key, require_access
+from app import config, confidence, graph_evidence, graph_item_pages, guest as guests
+from app.members import allow_guest, is_guest, member_key
 from app.pages import page
 
 router = APIRouter()
@@ -61,14 +62,15 @@ def target_href(target: dict) -> str:
     return solution_href(target["key"]) if target["kind"] == "solution" else evidence_href(target["key"])
 
 
-def _recent(**about: str) -> list[dict]:
+def _recent(request: Request, **about: str) -> list[dict]:
     from app.routes_ask import recent_questions  # the router's own reader; routers load in name order
-    return recent_questions(None, **about) if config.get_settings().ask_enabled else []
+    # A guest never reads the kept questions.
+    return recent_questions(None, **about) if config.get_settings().ask_enabled and not is_guest(request) else []
 
 
 def _posts(request: Request, posts: list[dict]) -> list[dict]:
     from app.main import _decorate_posts
-    return _decorate_posts(posts, me=member_key(request))
+    return _decorate_posts(posts, me=member_key(request), guest=is_guest(request))
 
 
 def about_solution(key: str | None) -> dict | None:
@@ -97,11 +99,13 @@ def about_evidence(key: str | None) -> dict | None:
             "href": evidence_href(key)}
 
 
-@router.get("/solutions/{key}", dependencies=[Depends(require_access)])
+@router.get("/solutions/{key}", dependencies=[Depends(allow_guest)])
 def solution_page(request: Request, key: str) -> Response:
     solution = graph_item_pages.solution(key, me=member_key(request))
     if solution is None:
         return RedirectResponse("/issues", status_code=303)
+    if is_guest(request):
+        solution = guests.without_names(solution, "proposed_by")
     settings = config.get_settings()
     if settings.evidence_check_enabled and solution["issues"]:
         # Q39 for the solution's first issue holds every evidence edge into the solution, so its lines read
@@ -111,14 +115,16 @@ def solution_page(request: Request, key: str) -> Response:
     return page(request, "solution.html", {
         "solution": solution, "crumbs": solution_crumbs(solution),
         "posts": _posts(request, graph_item_pages.solution_posts(key, FEED_LIMIT)),
-        "recent_questions": _recent(solution_key=key)})
+        "recent_questions": _recent(request, solution_key=key)})
 
 
-@router.get("/evidence/{key}", dependencies=[Depends(require_access)])
+@router.get("/evidence/{key}", dependencies=[Depends(allow_guest)])
 def evidence_page(request: Request, key: str) -> Response:
     evidence = graph_item_pages.evidence(key)
     if evidence is None:
         return RedirectResponse("/issues", status_code=303)
+    if is_guest(request):
+        evidence = guests.without_names(evidence, "submitted_by")
     settings = config.get_settings()
     for target in evidence["targets"]:
         target["href"] = target_href(target)
@@ -135,4 +141,4 @@ def evidence_page(request: Request, key: str) -> Response:
         "evidence": evidence, "crumbs": evidence_crumbs(evidence), "own_source": own_source,
         "source_note": source_note,
         "posts": _posts(request, graph_item_pages.evidence_posts(key, FEED_LIMIT)),
-        "recent_questions": _recent(evidence_key=key)})
+        "recent_questions": _recent(request, evidence_key=key)})

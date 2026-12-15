@@ -10,8 +10,8 @@ from fastapi.responses import RedirectResponse, Response
 
 from app import accounts, config, emails, graph_accounts, graph_door, graph_own_posts, home, home_lists, mailer
 from app.auth import TOO_MANY_TRIES, WRONG_PASSPHRASE_DELAY
-from app.members import (Member, clear_member_cookie, current_member, require_member, require_same_origin,
-                         safe_next, set_member_cookie)
+from app.members import (Member, clear_member_cookie, current_member, mark_guest, require_member,
+                         require_same_origin, safe_next, set_member_cookie)
 from app.pages import link_problem, page
 from app.text import make_key
 
@@ -39,6 +39,7 @@ def accounts_on() -> None:
 
 def _sign_in_page(request: Request, *, next_path: str = "/", message: str | None = None,
                   email: str = "", status_code: int = 200) -> Response:
+    mark_guest(request)  # GUEST_VIEW_ENABLED: noindex, and the way to look around without an account
     return page(request, "sign_in.html", {"next": next_path, "message": message, "email": email},
                 status_code=status_code, private=True)
 

@@ -89,6 +89,28 @@ def require_access(request: Request) -> None:
     raise GateRequired(_next_path(request))
 
 
+def allow_guest(request: Request) -> None:
+    """The door of the few reading pages a signed-out visitor may open with GUEST_VIEW_ENABLED (the Issues list and
+    the issue, solution and evidence pages): they come in as a guest, marked on the request, and see no member
+    names. Without the switch, or for a signed-in member, it is require_access."""
+    if config.get_settings().guest_view_enabled and current_member(request) is None:
+        request.state.guest = True
+        return
+    require_access(request)
+
+
+def is_guest(request: Request) -> bool:
+    """True only for a request allow_guest (or the About or sign-in page) let in without an account."""
+    return bool(getattr(request.state, "guest", False))
+
+
+def mark_guest(request: Request) -> None:
+    """For pages that open signed out anyway (About, sign in): a visitor with no account is a guest while the
+    switch is on, so the page carries the band and noindex."""
+    if config.get_settings().guest_view_enabled and current_member(request) is None:
+        request.state.guest = True
+
+
 def require_member(request: Request) -> Member:
     """Pages that exist only with accounts (entering people, stances, own posts, tidying)."""
     if not config.get_settings().accounts_enabled:

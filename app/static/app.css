@@ -543,3 +543,19 @@ form.near button { min-height: 44px; }
 .key-form { margin: 0 0 14px; }
 .key-form > p { margin: 0 0 8px; }
 .key-form button { min-height: 44px; font: inherit; }
+
+/* Looking without an account (GUEST_VIEW_ENABLED): the band under the header on every page a guest reads. */
+.guest-band {
+  max-width: 608px;
+  margin: 12px auto 0;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  background: var(--paper-2);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.guest-band p { margin: 0 0 4px; }
+.guest-band p:last-child { margin-bottom: 0; }
+.guest-band a { color: var(--accent); }
+@media (max-width: 640px) { .guest-band { margin-left: 16px; margin-right: 16px; } }

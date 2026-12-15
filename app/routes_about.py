@@ -7,7 +7,7 @@ from fastapi.responses import Response
 
 from app import config, principles
 from app.about_site import site_context
-from app.members import current_member
+from app.members import current_member, mark_guest
 from app.pages import page
 
 router = APIRouter()
@@ -22,4 +22,5 @@ def about(request: Request) -> Response:
     settings = config.get_settings()
     # The page opens without signing in, so require_access never looked; a signed-in member gets the whole menu.
     current_member(request)
+    mark_guest(request)  # GUEST_VIEW_ENABLED: signed out, the guest band and noindex
     return page(request, "about.html", {**site_context(settings), "documents": principles.DOCUMENTS})

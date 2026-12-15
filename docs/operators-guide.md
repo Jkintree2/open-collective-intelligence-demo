@@ -417,6 +417,41 @@ A copy downloaded from the back room does not hold keys. After a copy is put bac
 
 The description for a developer who wants to connect another app is in `docs/door.md`.
 
+## Looking without an account
+
+This part lets newcomers look around the site before anyone has entered them, so the first step to joining is as small as it can be. It has its own switch in Render, `GUEST_VIEW_ENABLED`, and until it is set nothing on the site changes: every page still asks people to sign in. It works only together with accounts (`ACCOUNTS_ENABLED`).
+
+To switch it on:
+
+1. Sign in to Render and open your service.
+2. Click **Environment**.
+3. Add `GUEST_VIEW_ENABLED` with the value `true`. Click **Save**. Render restarts the site. This takes a few minutes.
+
+To switch it off, delete the value and save. Nothing in the database changes either way.
+
+What a visitor without an account can open:
+
+* The Issues list, and search on it.
+* Each issue's page, with its claims, evidence, proposed solutions and how many approve and oppose each one.
+* The page of each solution and each piece of evidence that those pages link to.
+* About, when it is switched on.
+* The sign-in page, which then also has a link, "Look around without an account".
+
+On every one of these pages a band under the menu says: "You are looking around without an account. To post, approve or ask a question, write to John Kintree at jkintree@gmail.com and ask to be entered." Under it, "Already have an account? Sign in" takes members to the sign-in page and back to the same page afterwards. The menu reads Issues, About and Sign in.
+
+What a visitor without an account never sees:
+
+* Anyone's name. Everyone taking part joined a closed group, so a post reads "A member" in place of its writer's name, and the lists of who claimed an issue, who proposed a solution and who submitted evidence are left out. The counts stay as they are. A post made anonymously still reads "Anonymous". Emails, countries and postal codes are never shown to anyone, as before.
+* Home, Write and Ask, approve and oppose, My posts, My statements, My account, Enter a person, the back room, phone app keys, and the lists of questions people asked. Asking for any of them sends the visitor to the sign-in page, as now. Ask stays closed because every question is a call to the language model, which costs money.
+
+Nothing a visitor without an account does is written to the database.
+
+The site also asks search engines to stay away while this is on. Every page a visitor without an account sees carries a "noindex" note, and the site answers `/robots.txt` with a line that keeps search engines out of the whole site. People can still share a link to an issue, and it opens for whoever follows it.
+
+The address in the band is the one you publish in the project's ROADMAP. To use another, add `GUEST_CONTACT_EMAIL` in Render with the new address. The rest of the band's wording is a draft for you to change.
+
+Whoever helps you with the site can run its read only check after the switch: it says whether the Issues page opens for visitors without an account or sends them to sign in.
+
 ## Who to ask
 
 For accounts, entering people and the back room, you are in charge. For anything that means changing how the site works, or putting a copy back, ask a developer. The list of things planned for later came with this guide. Hand it to whoever helps you, so nobody starts from scratch.

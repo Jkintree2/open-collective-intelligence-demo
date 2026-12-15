@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Sign in · {{ site_name }}{% endblock %}
 {% block nav %}{% endblock %}
+{% block guest_band %}{% endblock %}
 {% block content %}
 <section class="card gate">
   <h1>{{ site_name }}</h1>
@@ -17,6 +18,7 @@
   </form>
   <p><a href="/forgot-password">Forgot your password?</a></p>{% if switches().about %}
   <p><a href="/about">About this site</a></p>{% endif %}
-  <p class="counts">New here? Someone already taking part must enter you, and you get an email from jkintree.oci@gmail.com with a link to choose your password.</p>
+  <p class="counts">New here? Someone already taking part must enter you, and you get an email from jkintree.oci@gmail.com with a link to choose your password.</p>{% if guest %}
+  <p><a href="/issues">Look around without an account</a></p>{% endif %}
 </section>
 {% endblock %}

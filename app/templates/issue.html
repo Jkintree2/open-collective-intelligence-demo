@@ -9,7 +9,7 @@
   {% if issue.children %}<a href="#sub-issues">Sub-issues ({{ issue.children|length }})</a>{% endif %}
   <a href="#solutions">Solutions ({{ solutions|length }})</a>
   <a href="#evidence">Evidence ({{ evidence|length }})</a>
-  {% if switches().ask %}{% if not home_asks(request) %}<a href="#ask-title">Ask</a>{% elif recent_questions %}<a href="#questions">Questions</a>{% endif %}{% endif %}
+  {% if switches().ask and not guest %}{% if not home_asks(request) %}<a href="#ask-title">Ask</a>{% elif recent_questions %}<a href="#questions">Questions</a>{% endif %}{% endif %}
   <a href="#posts">Posts</a>
   {% if tidy %}<a href="#tidy">Tidy</a>{% endif %}
 </nav>
@@ -43,7 +43,7 @@
 {% if refutes %}<p class="ev-label">Refuted by</p><ul class="evidence">{% for item in refutes %}<li>{% include "_evidence_name.html" %}{% if item.submitted_by %} <span class="by">submitted by {{ item.submitted_by|join(", ") }}</span>{% endif %}{% include "_confidence.html" %}</li>{% endfor %}</ul>{% endif %}
 {% if not evidence %}<p class="empty">No evidence attached to the issue itself yet.</p>{% endif %}
 
-{% if switches().ask %}{% set ask_issue = issue %}{% include "_ask.html" %}
+{% if switches().ask and not guest %}{% set ask_issue = issue %}{% include "_ask.html" %}
 {% endif %}<section class="feed">
   <h2 id="posts">Posts about this issue</h2>
   {% for post in posts %}

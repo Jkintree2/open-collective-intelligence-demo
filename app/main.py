@@ -44,7 +44,9 @@ from app.members import (
     RELOAD_AND_RETRY,
     SIGN_IN_AGAIN,
     CrossSite,
+    allow_guest,
     current_member,
+    is_guest,
     member_key,
     posting_identity,
     require_access,
@@ -56,7 +58,7 @@ from app.graph import RecordAsleep
 from app.routes_stances import solution_anchor
 from app.routes_item_pages import about_evidence, about_solution, evidence_href, solution_href
 from app import graph_own_posts
-from app import home, home_lists
+from app import guest as guests, home, home_lists
 from app.text import TARGET_WORDS, TEXT_MAX, clean_name, count_line, make_key, relative_time, sentences
 from app import check, confidence, graph_accounts, graph_evidence, graph_item_pages, graph_places, places, search, sides, tidy
 from app import graph_stances
@@ -65,8 +67,14 @@ settings = get_settings()
 
 BASE = Path(__file__).resolve().parent
 def _member_context(request: Request) -> dict:
-    # What require_access found for this request; pages outside the door have no member.
-    return {"member": getattr(request.state, "member", None)}
+    # What require_access found for this request; pages outside the door have no member. A guest (GUEST_VIEW_ENABLED,
+    # signed out) also gets the band's address and the way back here after signing in.
+    context = {"member": getattr(request.state, "member", None), "guest": is_guest(request)}
+    if context["guest"]:
+        here = request.url.path + ("?" + request.url.query if request.url.query else "")
+        context["guest_contact"] = settings.guest_contact_email
+        context["guest_next"] = quote(safe_next(here), safe="/")
+    return context
 
 
 templates = Jinja2Templates(directory=str(BASE / "templates"), context_processors=[_member_context])
@@ -212,9 +220,10 @@ def _issue_href(key: str | None) -> str:
 CHIP_PAGES = {"Issue": _issue_href, "Solution": solution_href, "Evidence": evidence_href}
 
 
-def _decorate_posts(posts: list[dict], me: str | None = None) -> list[dict]:
+def _decorate_posts(posts: list[dict], me: str | None = None, guest: bool = False) -> list[dict]:
     """Relative times, chips and the sentence list for a page of posts. Since v0.3 a page may hold questions too
-    (home_lists, kind "question"): they get their times only."""
+    (home_lists, kind "question"): they get their times only. For a guest (GUEST_VIEW_ENABLED) a member's name
+    reads "A member", in the byline and in each sentence."""
     now = datetime.now(timezone.utc)
     ids = [post["id"] for post in posts if post.get("kind") != "question"]
     structure = graph.post_structure(ids)
@@ -229,6 +238,8 @@ def _decorate_posts(posts: list[dict], me: str | None = None) -> list[dict]:
         post["iso"] = created.isoformat() if created else ""
         if post.get("kind") == "question":
             continue
+        if guest:
+            guests.byline(post)
         flag = flags.get(post["id"], {})
         post["mine"] = bool(flag.get("mine")) and not post.get("seed")
         post["edited"] = flag.get("edited_at") is not None
@@ -248,6 +259,8 @@ def _decorate_posts(posts: list[dict], me: str | None = None) -> list[dict]:
             verb = VERBS.get(row["rel"])
             if verb:
                 subject = "Anonymous" if row["from_label"] == "Person" and row.get("anonymous") else row["from_name"]
+                if guest and row["from_label"] == "Person" and subject != "Anonymous":
+                    subject = guests.A_MEMBER
                 kind = TARGET_WORDS.get(row["to_label"], "") + " " if row["rel"] in ("SUPPORTS", "REFUTES") else ""
                 sentences.append(f"{subject or 'Anonymous'} {verb} {kind}{row['to_name']}")
         post["chips"] = list(chips.values())
@@ -380,14 +393,15 @@ def _only_near(grouped: list[dict], keys: set[str]) -> list[dict]:
     return kept
 
 
-@app.get("/issues", response_class=HTMLResponse, dependencies=[Depends(require_access)])
+@app.get("/issues", response_class=HTMLResponse, dependencies=[Depends(allow_guest)])
 def issues_page(request: Request, sort: str = Query("people"), q: str = Query(""),
                 country: str | None = Query(None), area: str | None = Query(None)) -> Response:
     sort = sort if sort in graph.SORTS else "people"
     words = " ".join(q.split())[:search.MAX_CHARS]
     near = _near(request, country, area) if settings.places_enabled else None
     if words:
-        results = search.run(words, lambda posts: _decorate_posts(posts, me=member_key(request)))
+        results = search.run(words, lambda posts: _decorate_posts(posts, me=member_key(request),
+                                                                  guest=is_guest(request)))
         return templates.TemplateResponse(request, "issues.html", {
             "issues": [], "sort": sort, "sorts": SORTS, "q": words, "results": results, "near": near})
     grouped = graph.group_issues(graph.list_issues(), sort)
@@ -405,13 +419,18 @@ def issues_page(request: Request, sort: str = Query("people"), q: str = Query(""
         "issues": grouped, "sort": sort, "sorts": SORTS, "q": "", "results": None, "near": near})
 
 
-@app.get("/issues/{key}", response_class=HTMLResponse, dependencies=[Depends(require_access)])
+@app.get("/issues/{key}", response_class=HTMLResponse, dependencies=[Depends(allow_guest)])
 def issue_page(request: Request, key: str) -> Response:
     header = graph.issue_header(key)
     if header is None:
         return RedirectResponse("/issues", status_code=303)
+    guest = is_guest(request)
     solutions = graph.issue_solutions(key, me=member_key(request), ranked=settings.accounts_enabled)
     evidence = graph.issue_evidence(key)
+    claimants = graph.issue_claimants(key)
+    if guest:  # the counts stay, the names go (GUEST_VIEW_ENABLED)
+        claimants = guests.without_names(claimants, "names")
+        evidence = [guests.without_names(item, "submitted_by") for item in evidence]
     if settings.evidence_check_enabled:
         confidence.annotate(key, evidence, solutions, graph_evidence.issue_confidence(key))
     from app.routes_ask import recent_questions  # the router's own reader; imported here, as routers load last
@@ -420,12 +439,13 @@ def issue_page(request: Request, key: str) -> Response:
         "issue.html",
         {
             "issue": header,
-            "claimants": graph.issue_claimants(key),
+            "claimants": claimants,
             "solutions": solutions,
             "evidence": evidence,
-            "posts": _decorate_posts(graph.issue_posts(key, FEED_LIMIT), me=member_key(request)),
+            "posts": _decorate_posts(graph.issue_posts(key, FEED_LIMIT), me=member_key(request), guest=guest),
             "tidy": tidy.page_context(request, header),
-            "recent_questions": recent_questions(key) if settings.ask_enabled else [],
+            # A guest never reads the kept questions (nor Ask, which costs a call to the language model).
+            "recent_questions": recent_questions(key) if settings.ask_enabled and not guest else [],
         },
     )
 

@@ -6,7 +6,9 @@ posted, signed in, read by the model or written to the record, so it is safe aga
 Signed out it checks the sign-in page, that every page behind it sends you there, the back room's
 password prompt, and that the served scripts and style are exactly the ones in --ref (the hash the
 pages put on their links, and each file's bytes). The pages behind a Phase 3 switch (`/about`, `/ask`)
-pass either way, not found while the switch is off or the page when it is on, and the line says which.
+pass either way, not found while the switch is off or the page when it is on, and the line says which. So does
+/issues with GUEST_VIEW_ENABLED: signed out it either sends you to sign in or, switched on, opens with the guest
+band and noindex.
 It also sends the HEAD check UptimeRobot's free monitors send, to /health and to /.
 With OCI_SMOKE_COOKIE set to an `oci_member` cookie copied from a signed-in browser, it also opens the
 signed-in pages. The cookie is never printed.
@@ -25,6 +27,10 @@ import httpx
 
 # Pages that need someone signed in; signed out, each one sends the reader to sign in.
 GATED = ("/", "/issues", "/people", "/my-statements", "/account", "/changes")
+# Looking without an account (GUEST_VIEW_ENABLED): signed out, these may open as a guest's page, which must carry
+# the band and noindex; switched off they send you to sign in like the rest.
+GUEST_OPEN = ("/issues",)
+GUEST_MARKS = ("You are looking around without an account.", '<meta name="robots" content="noindex">')
 # /my-statements reads "My posts" for an account Home is on for (v0.3, John, 7 November): either heading passes.
 SIGNED_IN = {"/": ("Recent posts",), "/issues": ("Issues",),
              "/my-statements": ("<h1>My statements</h1>", "<h1>My posts</h1>"), "/account": ("<h1>My account</h1>",)}
@@ -82,6 +88,10 @@ def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = Non
                             f"answered {response.status_code}" if response.status_code != 200 else "differs from the commit"))
     for path in GATED:
         response = client.get(path)
+        if path in GUEST_OPEN and response.status_code == 200:
+            checks.append(Check(f"{path} signed out opens as a guest (guest view on)",
+                                all(mark in response.text for mark in GUEST_MARKS), "no guest band or no noindex"))
+            continue
         checks.append(Check(f"{path} signed out goes to sign in", _sends_to_sign_in(response),
                             f"answered {response.status_code}"))
     health = client.head("/health")

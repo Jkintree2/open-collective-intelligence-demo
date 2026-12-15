@@ -1497,3 +1497,47 @@ Asked on an issue's page, or naming an issue ("Which solution for homelessness h
 **What is kept.** An answer about the asker is theirs alone: it is never kept, never listed under the box, on Home or on My posts, and has no page of its own. Their own anonymous posts are counted and shown to them as "Anonymous", as on My posts. A tally is kept and listed like any other answered question.
 
 **The order of a visit's answers** (John, 14 December 2026). Under the box, the newest answer of a visit is on top, right under the box, and the earlier ones below it. For one day (14 December) they read oldest first; John asked for the newest on top again. The lists of kept questions are newest first too.
+
+## Looking without an account (added 15 December 2026)
+
+John wants newcomers to be able to look at the site before anyone has entered them, the lowest bar to joining. Shown only with `GUEST_VIEW_ENABLED` set (not client-facing), never without `ACCOUNTS_ENABLED`; unset, every page is as before and a signed-out visitor is sent to sign in from all of them. All copy below is **client-facing** and a draft for John.
+
+**What a guest may open, read only:** the Issues list (with search and, with `PLACES_ENABLED`, Near), an issue's page (its claims, evidence, proposed solutions and their approve and oppose counts, its posts), the page of a solution or a piece of evidence those pages link to, About (with `ABOUT_ENABLED`) and the sign-in page. Everything else, Home and Write, Ask and its kept questions, approve and oppose, My posts, My statements, My account, Enter a person, `/changes`, the back room and `/mcp`, sends them to sign in as before, and every form or page script they post is refused the same way.
+
+### The guest band
+
+Under the header on every page a guest reads, except the sign-in page:
+
+> You are looking around without an account. To post, approve or ask a question, write to John Kintree at {jkintree@gmail.com} and ask to be entered.
+>
+> Already have an account? Sign in
+
+"Sign in" opens the sign-in page and comes back to the same page after signing in. The address is `GUEST_CONTACT_EMAIL` (not client-facing), John's published address unless set.
+
+### Header
+
+For a guest the header links read "Issues", "About" (only with `ABOUT_ENABLED`) and "Sign in"; the site name opens the Issues page.
+
+### Names
+
+Members joined a closed group, so a guest never reads a member's name. A post's byline, and the start of each line under "show what was added", read:
+
+> A member
+
+in place of the writer's name; an anonymous post still reads "Anonymous". The names after "Claimed by {n} people ({n} claims)", "Proposed by {n} people" and "submitted by" are left out, and the counts stay. On a piece of evidence's page "Submitted by" is left out.
+
+### Not shown to a guest
+
+The "Write about this" link (or the Write/Ask box), the Approve and Oppose buttons (the counts line shows instead, as on the passphrase site), the Ask box and the questions asked about an issue, a solution or a piece of evidence.
+
+### Sign in, with the switch on
+
+After "New here? …", one more line:
+
+> Look around without an account
+
+linking to the Issues page.
+
+### Search engines (not client-facing)
+
+Every page drawn for a guest, the sign-in page included, carries `<meta name="robots" content="noindex">`, and `/robots.txt` answers `User-agent: *` / `Disallow: /`. With the switch off `/robots.txt` is not found, as before.

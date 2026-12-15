@@ -8,7 +8,7 @@
 <nav class="issue-menu" aria-label="On this page">
   <a href="#issues">Issues ({{ solution.issues|length }})</a>
   <a href="#evidence">Evidence ({{ solution.evidence|length }})</a>
-  {% if switches().ask %}{% if not home_asks(request) %}<a href="#ask-title">Ask</a>{% elif recent_questions %}<a href="#questions">Questions</a>{% endif %}{% endif %}
+  {% if switches().ask and not guest %}{% if not home_asks(request) %}<a href="#ask-title">Ask</a>{% elif recent_questions %}<a href="#questions">Questions</a>{% endif %}{% endif %}
   <a href="#posts">Posts</a>
 </nav>
 
@@ -28,7 +28,7 @@
 {% if refutes %}<p class="ev-label">Refuted by</p><ul class="evidence">{% for item in refutes %}<li>{% include "_evidence_name.html" %}{% include "_confidence.html" %}</li>{% endfor %}</ul>{% endif %}
 {% if not solution.evidence %}<p class="empty">No evidence attached to this solution yet.</p>{% endif %}
 
-{% if switches().ask %}{% set ask_solution = solution %}{% include "_ask.html" %}
+{% if switches().ask and not guest %}{% set ask_solution = solution %}{% include "_ask.html" %}
 {% endif %}<section class="feed">
   <h2 id="posts">Posts about this solution</h2>
   {% for post in posts %}
