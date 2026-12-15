@@ -100,7 +100,70 @@ def test_each_proposed_solution_comes_first_then_the_issue_then_its_statements(s
         "Affordable housing",
         "Statement by Ada Tester, 3 November 2026, on Affordable housing",
         "Statement by Anonymous, 5 November 2026, on Affordable housing"]
-    assert stub.opened == [("issue", "affordable housing")]  # the first name found, and only that one
+    assert stub.opened == [("issue", "affordable housing")]  # the one issue found: a solution found opens nothing
+
+
+# Up to three issues are read, as Ask reads (15 December 2026): one name found is not always the one meant.
+WORLD = {"asked_about": "the issue Need for world government",
+         "issues": [{"name": "Need for world government", "people_claiming": 6}],
+         "solutions": [{"id": "S1", "name": "Platform for digital democracy", "issues": ["Need for world government"],
+                        "approved_by": 5, "opposed_by": 0, "proposed_in": []}],
+         "evidence": [], "posts": []}
+DUPLICATE = {"asked_about": "the issue World government",
+             "issues": [{"name": "World government", "people_claiming": 1}], "solutions": [], "evidence": [],
+             "posts": [{"id": "P1", "by": "Ada Tester", "date": "2026-12-15", "text": "A statement from a phone."}]}
+
+
+def world(stub):
+    """What the search finds for "government": the short name posted once scores above the issue in use."""
+    stub.names = [name_row("Issue", "world government", "World government", 2.7),
+                  name_row("Issue", "need for world government", "Need for world government", 2.4)]
+    stub.digests[("issue", "world government")] = DUPLICATE
+    stub.digests[("issue", "need for world government")] = WORLD
+    return stub
+
+
+def test_an_issue_with_nothing_under_it_never_hides_the_one_people_use(stub):
+    world(stub)
+    found = results("What does the database say about world government")
+    assert [row["title"] for row in found] == [
+        "Solution proposed in the database for Need for world government: Platform for digital democracy",
+        "Need for world government",
+        "World government"]
+    assert found[2]["url"] == "https://record.example/issues/world%20government"
+    assert stub.opened == [("issue", "world government"), ("issue", "need for world government")]
+
+
+def test_two_issues_in_use_keep_the_searchs_own_order(stub):
+    world(stub)
+    stub.digests[("issue", "world government")] = {**DUPLICATE, "issues": [{"name": "World government",
+                                                                            "people_claiming": 2}]}
+    assert [row["title"] for row in results("government")][:1] == ["World government"]
+
+
+def test_the_issue_whose_name_holds_more_of_the_question_leads(stub):
+    stub.names = [name_row("Issue", "housing", "Housing", 3.0),
+                  name_row("Issue", "affordable housing", "Affordable housing", 2.0)]
+    stub.digests[("issue", "housing")] = {**HOUSING, "issues": [{"name": "Housing", "people_claiming": 9}]}
+    stub.digests[("issue", "affordable housing")] = HOUSING
+    found = results("Is affordable housing possible?")
+    assert found[2]["title"] == "Affordable housing" and found[3]["title"] == "Housing"
+
+
+def test_at_most_three_issues_are_read_for_one_question(stub):
+    stub.names = [name_row("Issue", f"housing {n}", f"Housing {n}", 9.0 - n) for n in range(6)]
+    for n in range(6):
+        stub.digests[("issue", f"housing {n}")] = {**HOUSING, "issues": [{"name": f"Housing {n}", "people_claiming": 3}]}
+    results("housing")
+    assert stub.opened == [("issue", "housing 0"), ("issue", "housing 1"), ("issue", "housing 2")]
+
+
+def test_the_words_for_the_place_asked_are_not_searched(stub, monkeypatch):
+    asked = []
+    monkeypatch.setattr("app.graph_search.search_names", lambda query: asked.append(query) or [])
+    results("What does the database say about government")
+    results("What does this website say about government?")
+    assert asked == ["(government government*)"] * 2
 
 
 def test_a_solution_says_who_approves_it_and_carries_the_statement_that_proposed_it(stub):

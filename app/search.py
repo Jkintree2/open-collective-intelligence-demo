@@ -48,7 +48,11 @@ solution solutions issue issues evidence post posts record records people person
 thinks thought say said says give given gives opinion opinions view views someone anyone everyone nobody
 anything something nothing everything anybody somebody everybody thoughts talked talking mention mentions
 mentioned written wrote
-""".split())
+""".split()) | frozenset(
+# Words for the place the question is asked of (15 December 2026): the phone steps tell people to ask "What does
+# the database say about ...", and "database" then found every name holding that word, ahead of what the question
+# was about. The site's own name is not here: "collective intelligence" may be what a question is about.
+"database databases site sites website websites".split())
 _EDGES = string.punctuation + "“”‘’«»…"
 
 
