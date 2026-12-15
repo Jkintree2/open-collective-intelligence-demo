@@ -112,7 +112,27 @@ test('the last three questions go with the next one, never the answers', async (
   p.ask('five?');
   assert.deepEqual(p.requests.at(-1).body, {question: 'five?', earlier: ['two?', 'three?', 'four?'], issue: null});
   assert.equal(JSON.stringify(p.requests.at(-1).body).includes('Two writers'), false);
-  assert.equal(p.answers.children[0].find('ask-question').textContent, 'four?');  // newest first
+  // John, 14 December 2026: the newest turn on top.
+  assert.deepEqual(p.answers.children.map(block => block.find('ask-question').textContent), ['four?', 'three?', 'two?', 'one?']);
+});
+
+test('an answer about the asker is theirs alone: shown, sent with the next question, never listed', async () => {
+  const recent = new Node('div'); recent.hidden = true; recent.list = new Node('ul');
+  recent.querySelector = () => recent.list;
+  const p = page(null, [], recent);
+  p.ask('Who am I?');
+  p.requests[0].resolve(json({status: 'answered', message: null, partial: null, personal: true, question_id: null,
+    paragraphs: [{text: 'You are signed in as Ada Tester.', refs: [1]}],
+    sources: [{kind: 'issue', name: 'Security Council veto', when: null, text: null, issue: null, href: '/issues/veto'}]}));
+  await p.flush();
+  assert.equal(p.answers.children[0].find('ask-paragraph').textContent, 'You are signed in as Ada Tester.');
+  const source = p.answers.children[0].find('ask-sources').children[0];
+  assert.equal(source.text, 'Issue: Security Council veto.');
+  assert.equal(source.children[1].href, '/issues/veto');
+  assert.equal(recent.list.children.length, 0);
+  assert.equal(recent.hidden, true);
+  p.ask('Tell me more');
+  assert.deepEqual(p.requests.at(-1).body.earlier, ['Who am I?']);
 });
 
 test('a question that cannot go ahead is never sent', async () => {

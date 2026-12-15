@@ -1,6 +1,7 @@
 // Phase 3: ask the record, on /ask and in the box on each issue page (04_interface.md, "Ask the
 // record"). Without this file the box is a plain form that posts to /ask. With it the answer shows in
-// place, under the box, newest first, and the visit's last three questions on this page go with the
+// place, under the box, newest first (John, 14 December 2026, after a day of oldest first), and the visit's
+// last three questions on this page go with the
 // next one (never the answers). The server keeps an answered question with its answer for the list under
 // the box (never who asked), and the list links to it. Every piece of text is set as text, never as markup.
 (() => {
@@ -28,9 +29,10 @@
   function sourceLine(source) {
     const item = el('li');
     // A guiding document (John, 28 October): "Guiding document: {name}.", the name linked to the About page; the
-    // About page itself (D4, John, 9 November): "{name}.", linked the same way.
-    if (source.kind === 'document' || source.kind === 'about') {
-      if (source.kind === 'document') item.append(document.createTextNode('Guiding document: '));
+    // About page itself (D4, John, 9 November): "{name}.", linked the same way; an issue (14 December 2026, in an
+    // answer about the asker or a tally): "Issue: {name}.", linked to its page.
+    if (source.kind === 'document' || source.kind === 'about' || source.kind === 'issue') {
+      if (source.kind !== 'about') item.append(document.createTextNode(source.kind === 'issue' ? 'Issue: ' : 'Guiding document: '));
       if (source.href) {
         const link = el('a', '', source.name);
         link.href = source.href;
@@ -130,8 +132,9 @@
     }
     // A follow-up with no words of its own ("Tell me more") is answered but kept nowhere, so it is not listed.
     // An answer from the whole database (John, 13 November 2026) is not a question about this page's item.
-    if (data.status === 'answered' && !data.follow_up && !data.widened) listed(box, question, data.question_id);
-    answers.prepend(answerBlock(question, data));
+    // An answer about the asker (14 December 2026) is theirs alone: never kept, so never listed.
+    if (data.status === 'answered' && !data.follow_up && !data.widened && !data.personal) listed(box, question, data.question_id);
+    answers.prepend(answerBlock(question, data));  // newest first, right under the box
     return data;
   }
 
