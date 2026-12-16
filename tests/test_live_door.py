@@ -91,9 +91,11 @@ def source_of(graph, person):
 def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, writer):
     out = call(writer, "post_statement", text="Rents in my street have doubled.", issue="Affordable housing",
                solutions=["Build more social housing"], evidence=["https://example.org/rents"])
-    assert out == "Added to the database. https://record.example/issues/affordable%20housing"
     assert source_of(live_graph, writer.key) == ["door"]
     (mine,) = graph_own_posts.my_posts(writer.key, 10)
+    # The answer gives the address of this statement's own Edit page, by the id it was saved with.
+    assert out == ("Added to the database. https://record.example/issues/affordable%20housing"
+                   f" To check or change it on the website, open https://record.example/posts/{mine['id']}/edit")
     assert mine["text"] == "Rents in my street have doubled." and mine["display_name"] == "Ada Tester"
     changed = resolve_payload(CardPayload.model_validate({"issues": [{"name": "Affordable housing"}]}),
                               live_graph.candidates())
@@ -104,7 +106,9 @@ def test_a_door_post_is_listed_edited_and_deleted_like_any_other(live_graph, wri
 
 
 def test_a_statement_sent_as_written_is_kept_with_no_form(live_graph, writer):
-    assert call(writer, "post_statement", text="Rents doubled.") == "Added to the database. https://record.example/"
+    assert call(writer, "post_statement", text="Rents doubled.").startswith(
+        "Added to the database. https://record.example/ To check or change it on the website, open "
+        "https://record.example/posts/")
     assert source_of(live_graph, writer.key) == ["door"]
     assert live_graph.candidates().issues == {}
 
@@ -130,8 +134,8 @@ def test_what_was_posted_is_found_and_opened_and_an_anonymous_writer_stays_unnam
         call(writer, "open_item", link="/issues/no%20such%20issue")
 
 
-def test_a_search_setting_gets_the_proposed_solution_first_and_no_name_for_an_anonymous_writer(live_graph, writer):
-    """GET /mcp/search's results, against a real database: the same finds, the solution first."""
+def test_a_search_setting_gets_the_summary_then_the_solution_and_no_name_for_an_anonymous_writer(live_graph, writer):
+    """GET /mcp/search's results, against a real database: the same finds, the summary first, then the solution."""
     from app import door_search
     call(writer, "post_statement", text="The council should build homes itself.", issue="Affordable housing",
          solutions=["Build more social housing"])
@@ -139,11 +143,27 @@ def test_a_search_setting_gets_the_proposed_solution_first_and_no_name_for_an_an
          anonymous=True)
     live_graph.driver().execute_query("CALL db.awaitIndexes(60)", database_=live_graph.database())
     found = door_search.results(writer, "affordable housing rents", site_url=SITE, site_name="Test site")
-    assert found[0]["title"] == "Solution proposed in the database for Affordable housing: Build more social housing"
-    assert found[0]["content"].startswith("People using Test site proposed this solution: Build more social housing.")
-    assert found[0]["url"] == "https://record.example/solutions/build%20more%20social%20housing"
-    assert "The council should build homes itself." in found[0]["content"]
+    assert found[0]["title"] == "What the Test site database says about Affordable housing"
+    assert found[0]["content"] == (
+        # Two: an account's anonymous statements count apart from its named ones (D2), here as on the issue's page.
+        "In the Test site database, 2 people claim the issue of Affordable housing. 1 solution has been proposed: "
+        "Build more social housing (approved by 0, opposed by 0). No evidence has been given yet.")
+    assert found[0]["url"] == "https://record.example/issues/affordable%20housing"
+    assert found[1]["title"] == "Solution proposed in the database for Affordable housing: Build more social housing"
+    assert found[1]["content"].startswith("People using Test site proposed this solution: Build more social housing.")
+    assert found[1]["url"] == "https://record.example/solutions/build%20more%20social%20housing"
+    assert "The council should build homes itself." in found[1]["content"]
     assert 1 < len(found) <= 5 and all(row["url"].startswith(SITE + "/") for row in found)
     landlord = next(row for row in found if "landlord" in row["content"])
     assert landlord["title"].startswith("Statement by Anonymous, ") and "Ada" not in landlord["title"]
     assert door_search.results(writer, "unicorns and dragons", site_url=SITE, site_name="Test site") == []
+
+
+def test_an_issue_named_a_little_differently_is_filed_under_the_one_in_the_database(live_graph, writer):
+    """15 December 2026: "World government" from a phone made a second issue beside "Need for world government"."""
+    call(writer, "post_statement", text="Nations cannot solve this alone.", issue="Need for world government")
+    out = call(writer, "post_statement", text="The world needs one government.", issue="World government",
+               solutions=["A world parliament"])
+    assert out.startswith('Added to the database under the issue already there, "Need for world government". '
+                          "https://record.example/issues/need%20for%20world%20government To check or change it")
+    assert sorted(live_graph.candidates().issues) == ["need for world government"]

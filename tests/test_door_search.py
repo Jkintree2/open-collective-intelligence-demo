@@ -34,7 +34,8 @@ HOUSING = {
         {"id": "S2", "name": "Cap rent rises", "issues": ["Affordable housing"],
          "approved_by": 2, "opposed_by": 2, "proposed_in": ["P9"]},  # P9 is not among the posts read
     ],
-    "evidence": [{"id": "E1", "name": "Rent rose 30 percent in five years", "link": "https://example.org/rents"}],
+    "evidence": [{"id": "E1", "name": "Rent rose 30 percent in five years", "link": "https://example.org/rents",
+                  "about": [{"what": "issue Affordable housing", "side": "supports", "post": "P1"}]}],
     "posts": [
         {"id": "P1", "by": "Ada Tester", "date": "2026-11-03", "text": "Rents in my street have doubled."},
         {"id": "P2", "by": "Anonymous", "date": "2026-11-05", "text": "The council should build homes itself."},
@@ -90,22 +91,100 @@ def results(question="housing", member=MEMBER):
     return door_search.results(member, question, site_url=SITE, site_name=NAME)
 
 
-# The shape that made a small language model answer after one search.
-def test_each_proposed_solution_comes_first_then_the_issue_then_its_statements(stub):
+# The shape that made a small language model answer after one search, with the summary ahead of it since
+# 15 December 2026.
+def test_the_summary_comes_first_then_each_proposed_solution_then_the_issues_statements(stub):
     housing(stub)
     found = results("what can be done about housing?")
     assert [row["title"] for row in found] == [
+        "What the Open Collective Intelligence database says about Affordable housing",
         "Solution proposed in the database for Affordable housing: Build more social housing",
         "Solution proposed in the database for Affordable housing: Cap rent rises",
-        "Affordable housing",
         "Statement by Ada Tester, 3 November 2026, on Affordable housing",
         "Statement by Anonymous, 5 November 2026, on Affordable housing"]
-    assert stub.opened == [("issue", "affordable housing")]  # the first name found, and only that one
+    assert stub.opened == [("issue", "affordable housing")]  # the one issue found: a solution found opens nothing
+
+
+# Up to three issues are read, as Ask reads (15 December 2026): one name found is not always the one meant.
+WORLD = {"asked_about": "the issue Need for world government",
+         "issues": [{"name": "Need for world government", "people_claiming": 6}],
+         "solutions": [{"id": "S1", "name": "Platform for digital democracy", "issues": ["Need for world government"],
+                        "approved_by": 5, "opposed_by": 0, "proposed_in": []}],
+         "evidence": [], "posts": []}
+DUPLICATE = {"asked_about": "the issue World government",
+             "issues": [{"name": "World government", "people_claiming": 1}], "solutions": [], "evidence": [],
+             "posts": [{"id": "P1", "by": "Ada Tester", "date": "2026-12-15", "text": "A statement from a phone."}]}
+
+
+def world(stub):
+    """What the search finds for "government": the short name posted once scores above the issue in use."""
+    stub.names = [name_row("Issue", "world government", "World government", 2.7),
+                  name_row("Issue", "need for world government", "Need for world government", 2.4)]
+    stub.digests[("issue", "world government")] = DUPLICATE
+    stub.digests[("issue", "need for world government")] = WORLD
+    return stub
+
+
+def test_an_issue_with_nothing_under_it_never_hides_the_one_people_use(stub):
+    world(stub)
+    found = results("What does the database say about world government")
+    assert [row["title"] for row in found] == [
+        "What the Open Collective Intelligence database says about Need for world government",
+        "Solution proposed in the database for Need for world government: Platform for digital democracy",
+        "Statement by Ada Tester, 15 December 2026, on World government"]  # its statement says more than its name
+    assert found[2]["content"] == "A statement from a phone."
+    assert found[2]["url"] == "https://record.example/issues/world%20government"
+    assert stub.opened == [("issue", "world government"), ("issue", "need for world government")]
+
+
+def test_a_short_name_with_a_solution_of_its_own_still_goes_after_the_one_people_use(stub):
+    """As John's phone post made it: one statement, one solution, one person (tried in Hanami, 16 December)."""
+    world(stub)
+    stub.digests[("issue", "world government")] = {**DUPLICATE, "solutions": [
+        {"id": "S9", "name": "Ratify the UDHR by referendum", "issues": ["World government"],
+         "approved_by": 1, "opposed_by": 0, "proposed_in": []}]}
+    stub.digests[("issue", "need for world government")] = {**WORLD, "posts": [
+        {"id": f"P{n}", "by": "Anonymous", "date": "2026-12-01", "text": "A statement."} for n in range(2, 5)]}
+    assert results("world government database")[0]["title"] == (
+        "What the Open Collective Intelligence database says about Need for world government")
+
+
+def test_two_issues_holding_as_much_keep_the_searchs_own_order(stub):
+    world(stub)
+    stub.digests[("issue", "need for world government")] = {**DUPLICATE, "issues": [
+        {"name": "Need for world government", "people_claiming": 1}]}
+    assert results("government")[0]["title"] == "What the Open Collective Intelligence database says about World government"
+
+
+def test_the_issue_whose_name_holds_more_of_the_question_leads(stub):
+    stub.names = [name_row("Issue", "housing", "Housing", 3.0),
+                  name_row("Issue", "affordable housing", "Affordable housing", 2.0)]
+    stub.digests[("issue", "housing")] = {**HOUSING, "issues": [{"name": "Housing", "people_claiming": 9}]}
+    stub.digests[("issue", "affordable housing")] = HOUSING
+    found = results("Is affordable housing possible?")
+    assert found[0]["title"] == "What the Open Collective Intelligence database says about Affordable housing"
+    assert found[3]["title"] == "Housing"  # an issue in use that is not the first keeps its one line
+
+
+def test_at_most_three_issues_are_read_for_one_question(stub):
+    stub.names = [name_row("Issue", f"housing {n}", f"Housing {n}", 9.0 - n) for n in range(6)]
+    for n in range(6):
+        stub.digests[("issue", f"housing {n}")] = {**HOUSING, "issues": [{"name": f"Housing {n}", "people_claiming": 3}]}
+    results("housing")
+    assert stub.opened == [("issue", "housing 0"), ("issue", "housing 1"), ("issue", "housing 2")]
+
+
+def test_the_words_for_the_place_asked_are_not_searched(stub, monkeypatch):
+    asked = []
+    monkeypatch.setattr("app.graph_search.search_names", lambda query: asked.append(query) or [])
+    results("What does the database say about government")
+    results("What does this website say about government?")
+    assert asked == ["(government government*)"] * 2
 
 
 def test_a_solution_says_who_approves_it_and_carries_the_statement_that_proposed_it(stub):
     housing(stub)
-    first, second = results()[:2]
+    first, second = results()[1:3]
     assert first["content"] == ("People using Open Collective Intelligence proposed this solution: Build more social "
                                 "housing. Approved by 4, opposed by 1. The council should build homes itself.")
     assert first["url"] == "https://record.example/solutions/build%20more%20social%20housing"
@@ -113,15 +192,62 @@ def test_a_solution_says_who_approves_it_and_carries_the_statement_that_proposed
                                  "Approved by 2, opposed by 2.")
 
 
-def test_the_issue_names_its_solutions_and_its_evidence(stub):
+def test_the_summary_counts_the_claimants_ranks_the_solutions_and_names_the_evidence(stub):
     housing(stub)
-    issue = results()[2]
-    assert issue["content"] == (
-        "Issue in the Open Collective Intelligence database: Affordable housing. "
-        "Proposed solution: Build more social housing (approved by 4, opposed by 1). "
-        "Proposed solution: Cap rent rises (approved by 2, opposed by 2). "
-        "Evidence: Rent rose 30 percent in five years.")
-    assert issue["url"] == "https://record.example/issues/affordable%20housing"
+    summary = results()[0]
+    assert summary["content"] == (
+        "In the Open Collective Intelligence database, 3 people claim the issue of Affordable housing. "
+        "2 solutions have been proposed. The ones with the most support: "
+        "Build more social housing (approved by 4, opposed by 1); Cap rent rises (approved by 2, opposed by 2). "
+        "Evidence given to support a claim or a solution here: Rent rose 30 percent in five years.")
+    assert summary["url"] == "https://record.example/issues/affordable%20housing"
+
+
+def test_the_summary_says_what_is_not_there_yet(stub):
+    world(stub)
+    stub.names = stub.names[:1]
+    assert results("government")[0]["content"] == (
+        "In the Open Collective Intelligence database, 1 person claims the issue of World government. "
+        "No solution has been proposed for it yet. No evidence has been given yet.")
+
+
+def test_the_summary_sorts_evidence_by_the_side_its_writer_gave_and_says_how_many_more(stub):
+    housing(stub)
+    def piece(n, side):
+        return {"id": f"E{n}", "name": f"Report {n}", "about": [{"what": "solution S1", "side": side}]}
+    stub.digests[("issue", "affordable housing")] = {
+        **HOUSING, "issues": [{"name": "Affordable housing", "people_claiming": 0, "sub_issues": ["Rents", "Land"]}],
+        "solutions": [{"id": f"S{n}", "name": f"Plan {n}", "approved_by": 9 - n, "opposed_by": 0} for n in range(8)],
+        "evidence": [piece(n, "supports") for n in range(5)] + [piece(9, "refutes")]}
+    assert results()[0]["content"] == (
+        "In the Open Collective Intelligence database, nobody claims the issue of Affordable housing. "
+        "The counts that follow take in its 2 sub-issues. "
+        "8 solutions have been proposed. The ones with the most support: Plan 0 (approved by 9, opposed by 0); "
+        "Plan 1 (approved by 8, opposed by 0); Plan 2 (approved by 7, opposed by 0). "
+        "Also proposed: Plan 3; Plan 4; Plan 5; and 2 more. "
+        "Evidence given to support a claim or a solution here: Report 0; Report 1; Report 2; and 2 more. Evidence given to refute one: Report 9.")
+
+
+def test_the_summary_names_no_person(stub):
+    """It is made of counts and of the names of issues, solutions and evidence only, so the writer of an
+    anonymous statement cannot be named by it, and neither can anyone else."""
+    housing(stub)
+    summary = results()[0]
+    assert "Tester" not in summary["title"] + summary["content"]
+
+
+def test_the_summary_alone_may_be_longer_and_never_longer_than_its_limit(stub):
+    housing(stub)
+    long = "A very long name indeed " * 12
+    stub.digests[("issue", "affordable housing")] = {
+        **HOUSING, "solutions": [{"id": f"S{n}", "name": long + str(n), "approved_by": 1, "opposed_by": 0}
+                                 for n in range(9)],
+        "evidence": [{"id": f"E{n}", "name": long + str(n), "about": [{"side": "supports"}, {"side": "refutes"}]}
+                     for n in range(9)]}
+    found = results()
+    assert door_search.CONTENT_CHARS < len(found[0]["content"]) <= door_search.SUMMARY_CHARS
+    assert found[0]["content"].endswith(".")  # the names are cut shorter until the whole of it fits
+    assert all(len(row["content"]) <= door_search.CONTENT_CHARS for row in found[1:])
 
 
 def test_a_statement_is_given_as_written_with_the_page_it_is_on(stub):
@@ -140,8 +266,8 @@ def test_there_are_never_more_than_five_and_none_is_long(stub):
         "posts": [{"id": "P1", "by": "Ada Tester", "date": "2026-11-03", "text": "word " * 900}]}
     found = results()
     assert len(found) == 5
-    assert [row["title"].split(" ")[0] for row in found] == ["Solution"] * 3 + ["Affordable", "Statement"]
-    assert all(len(row["content"]) <= door_search.CONTENT_CHARS for row in found)
+    assert [row["title"].split(" ")[0] for row in found] == ["What"] + ["Solution"] * 3 + ["Statement"]
+    assert all(len(row["content"]) <= door_search.CONTENT_CHARS for row in found[1:])
     assert all(len(row["title"]) <= door_search.TITLE_CHARS for row in found)
 
 
@@ -162,9 +288,9 @@ def test_with_no_name_found_the_issue_a_found_statement_claims_is_opened(stub):
     stub.digests[("issue", "affordable housing")] = HOUSING
     found = results("rents")
     assert [row["title"] for row in found] == [
-        "Solution proposed in the database for Affordable housing: Build more social housing",
+        "What the Open Collective Intelligence database says about Affordable housing",  # the name as written,
+        "Solution proposed in the database for Affordable housing: Build more social housing",  # not the key
         "Solution proposed in the database for Affordable housing: Cap rent rises",
-        "Affordable housing",  # the name as written, not the key the statement led to
         "Statement by Ada Tester, 3 November 2026, on Affordable housing"]
     # The statement that matched the question is the one given, on the issue's page.
     assert found[3]["content"] == "Rents doubled."

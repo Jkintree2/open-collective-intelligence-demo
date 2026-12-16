@@ -123,3 +123,12 @@ def test_words_held_counts_the_words_of_a_question_a_text_holds():
     assert search.words_held("World government, world court, WORLD law.", words) == 2
     assert search.words_held("Governments work. Organizing worldwide.", words) == 4  # as the search matches: by its start
     assert search.words_held("", words) == 0 and search.words_held("anything", []) == 0
+
+
+def test_the_words_for_the_place_a_question_is_asked_of_are_not_searched():
+    """15 December 2026: "What does the database say about government" searched for "database" too."""
+    assert search.question_query("What does the database say about government") == "(government government*)"
+    assert search.question_query("What does this site say about climate?") == "(climate climate*)"
+    assert search.question_query("What is this website for?") is None
+    # The site's own name stays: "collective intelligence" may be what a question is about.
+    assert search.question_query("collective intelligence") == "(collective collective*) (intelligence intelligence*)"

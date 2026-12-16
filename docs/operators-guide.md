@@ -403,9 +403,9 @@ Any member can make a key. A key belongs to one person. It can do less than that
 
 What an app can do with a key:
 
-* Find the issues, solutions, evidence and statements that match a question, each with a link to its page.
+* Find the issues, solutions, evidence and statements that match a question, each with a link to its page. For an issue, the first thing found is a short summary that the site counts itself: how many people claim it, which solutions have the most support, and what evidence was given.
 * Open one of them and read what the site holds on it.
-* Post a statement, when the person has allowed it. The app can send the statement with its form filled in, or just the statement as written. A statement sent as written can have its form completed on the website, through Edit.
+* Post a statement, when the person has allowed it. The app can send the statement with its form filled in, or just the statement as written. A statement sent as written can have its form completed on the website, through Edit. The site's answer to the app gives the address of that statement's Edit page, so the person can go straight to it. If the app names an issue that is not in the database, and exactly one issue there holds all the words of that name, the statement is filed under that issue and the answer says so. For example, "World government" is filed under "Need for world government".
 
 Nothing an app asks is sent to the site's language model. The site only hands back what it holds, and the phone's own language model writes the answer. A statement posted anonymously stays anonymous.
 

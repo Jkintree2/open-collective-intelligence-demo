@@ -1858,6 +1858,7 @@ John asked "Who am I?" on the live site and got "The database does not say anyth
 * **Never in a copy.** The three properties are in `backup.SECRET_PROPERTIES`, so an export leaves them out and a restore refuses a file that holds them. After a restore a member makes a new key.
 * **Never an administrator.** None of these statements returns `admin`, so nothing done through the door can use John's rights.
 * **A post made through the door** has `Post.source = "door"`. It is listed, edited and deleted like any other.
+* **Its issue (15 December 2026).** One more rule applied in Python before the transaction, for a door post only (`door.existing_issue`): when the issue given is not in the record and exactly one issue there holds every word of its name (whole words, common endings and stop words aside, `search.name_words`), the form is resolved under that issue. None or several: the name given is used as it is. It reads only what Q8 (`graph.candidates`) already returns, so there is no new statement and no change to the schema.
 
 **Q67. The member a key belongs to** (`graph_door.member_by_key`), on every call through the door. As Q13, only an active, accepted account.
 

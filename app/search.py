@@ -48,7 +48,11 @@ solution solutions issue issues evidence post posts record records people person
 thinks thought say said says give given gives opinion opinions view views someone anyone everyone nobody
 anything something nothing everything anybody somebody everybody thoughts talked talking mention mentions
 mentioned written wrote
-""".split())
+""".split()) | frozenset(
+# Words for the place the question is asked of (15 December 2026): the phone steps tell people to ask "What does
+# the database say about ...", and "database" then found every name holding that word, ahead of what the question
+# was about. The site's own name is not here: "collective intelligence" may be what a question is about.
+"database databases site sites website websites".split())
 _EDGES = string.punctuation + "“”‘’«»…"
 
 
@@ -109,6 +113,13 @@ def words_held(text: str, words: list[tuple[str, str]]) -> int:
     that starts with the word asked or with its stem. Repeating a word adds nothing (John, 9 December 2026)."""
     tokens = set(_TOKEN.findall(text.lower()))
     return sum(1 for word, stem in words if any(token.startswith((word, stem)) for token in tokens))
+
+
+def name_words(text: str) -> frozenset[str]:
+    """The words of a name that say what it is about, each without its common ending: whole words, so "war" is
+    not held by "warming". For telling whether one name holds every word of another (the door, 15 December 2026)."""
+    return frozenset(_stem(token) for token in _TOKEN.findall(text.lower())
+                     if len(token) >= 2 and token not in STOP_WORDS)
 
 
 def issue_href(key: str) -> str:

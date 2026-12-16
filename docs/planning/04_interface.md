@@ -1448,6 +1448,16 @@ Then one of the two, with its button:
 
 Not client-facing: the key is drawn by the page its own post returns and by no other, so it is never in an address or a redirect. Only its hash is kept. Making a new key switches posting off again. A member has one key at most.
 
+**What the site answers when an app posts (15 December 2026).** An app may show this to the person (Hanami does, under "Output"), so it is **client-facing** and waits for John's yes like the wording above:
+
+> Added to the database. {the issue's address} To check or change it on the website, open {the address of the statement's Edit page}
+
+and, when the issue the app gave was not in the database and one issue there holds all its words:
+
+> Added to the database under the issue already there, "{Need for world government}". {the issue's address} To check or change it on the website, open {the address of the statement's Edit page}
+
+The first result an app's search setting gets for an issue is a summary in the site's words, which the app may show too, for example: "In the {site name} database, 3 people claim the issue of Affordable housing. 2 solutions have been proposed. The ones with the most support: Build more social housing (approved by 4, opposed by 1); Cap rent rises (approved by 2, opposed by 2). Evidence given to support a claim or a solution here: Rent rose 30 percent in five years." Its other sentences: "The counts that follow take in its {5} sub-issues.", "No solution has been proposed for it yet.", "1 solution has been proposed: ...", "Also proposed: ...; and {6} more.", "Evidence given to refute one: ...", "No evidence has been given yet." Its title is "What the {site name} database says about {the issue}".
+
 ## Ask about me (added 14 December 2026)
 
 John, signed in on the live site, asked "Who am I?" and then "When I ask, who am I? You should be able to answer with my name.", and both times read "The database does not say anything about this yet." He added that the answer could name the principles his statements and questions cite, and on 14 December sent two more questions to be able to ask in a conversation: "Which proposed solution has the most approval?" and "What is the status of solutions that I have approved?". These are answered by the site itself (`05_extraction.md`, "Ask about me"), in the same place and shape as any other answer: paragraphs with source numbers, then **Sources**. All copy below is **client-facing** and a draft for John.
