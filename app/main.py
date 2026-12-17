@@ -39,12 +39,14 @@ from app.auth import (
     post_spacing,
 )
 from app.config import HOME_SENTENCE, get_settings
+from app import guest_home
 from app.pages import PRIVATE_HEADERS, TOO_LONG, WAIT_BEFORE_POSTING, loggable_path, write_notice
 from app.members import (
     RELOAD_AND_RETRY,
     SIGN_IN_AGAIN,
     CrossSite,
     allow_guest,
+    allow_guest_home,
     current_member,
     is_guest,
     member_key,
@@ -73,6 +75,7 @@ def _member_context(request: Request) -> dict:
     if context["guest"]:
         here = request.url.path + ("?" + request.url.query if request.url.query else "")
         context["guest_contact"] = settings.guest_contact_email
+        context["guest_home"] = settings.guest_home_enabled  # guests on Home: the menu's Home, the band's words
         context["guest_next"] = quote(safe_next(here), safe="/")
     return context
 
@@ -230,7 +233,7 @@ def _decorate_posts(posts: list[dict], me: str | None = None, guest: bool = Fals
     # Only a member has own posts (with accounts off `me` is None and the record is asked nothing more).
     flags = graph_own_posts.post_flags(me, ids) if me else {}
     # Phase 3: the place under a post (Q44), read only with PLACES_ENABLED.
-    placed = graph_places.post_places(ids) if settings.places_enabled else {}
+    placed = graph_places.post_places(ids) if settings.places_enabled and not guest else {}  # a guest sees none
     for post in posts:
         created = post.get("created_at")
         post["when"] = relative_time(created, now) if created else ""
@@ -243,7 +246,7 @@ def _decorate_posts(posts: list[dict], me: str | None = None, guest: bool = Fals
         flag = flags.get(post["id"], {})
         post["mine"] = bool(flag.get("mine")) and not post.get("seed")
         post["edited"] = flag.get("edited_at") is not None
-        if post["id"] in placed and not guest:  # a guest sees no place either (Fable's review, 15 December)
+        if post["id"] in placed:  # never for a guest (Fable's review, 15 December): theirs are not read
             post["place"] = places.place_text(placed[post["id"]]["country"], placed[post["id"]]["area"])
         rows = structure.get(post["id"], [])
         chips: dict[tuple[str, str], dict] = {}
@@ -321,10 +324,16 @@ def _render_index(
     editing: dict | None = None,
     unsure: bool = False,
     start: bool = False,
+    answer: dict | None = None,
 ) -> Response:
-    home_page = editing is None and home.home_on(request)
-    home_ask = home_page and home.home_asks(request)
-    posts = _feed_posts(request, mixed=home_ask)
+    # Guests on Home (GUEST_HOME_ENABLED): a guest gets Home whatever HOME_ENABLED says, with asking when Ask is on,
+    # the statements with no member's name and no kept questions, and no reading of evidence links. `answer` is a
+    # guest's question answered without JavaScript ({question, result}).
+    guest = is_guest(request)
+    home_page = editing is None and (guest or home.home_on(request))
+    home_ask = home_page and (settings.ask_enabled if guest else home.home_asks(request))
+    posts = _decorate_posts(graph.list_posts(FEED_LIMIT), guest=True) if guest \
+        else _feed_posts(request, mixed=home_ask)
     if about is not None and about["kind"] != "evidence":  # the panel's positions say the member's own (Q58)
         about = {**about, "held": graph_stances.held_stances(member_key(request))}
     name = unquote(request.cookies.get(NAME_COOKIE, ""))
@@ -333,7 +342,8 @@ def _render_index(
         "index.html",
         {
             "site_sentence": settings.site_sentence,
-            "home_sentence": HOME_SENTENCE,
+            "home_sentence": guest_home.sentence(home_ask) if guest else HOME_SENTENCE,
+            "answer": answer,
             "posts": posts,
             "name": name,
             "message": message,
@@ -349,12 +359,13 @@ def _render_index(
             "home_ask": home_ask,
             # Phase 2: the card reads evidence links only with the flag and a reading service; with the
             # flag alone a row with no link still says so (revision round).
-            "evidence_check": settings.evidence_check_enabled,
-            "evidence_read": settings.evidence_check_enabled and bool(settings.llm_api_key),
+            "evidence_check": settings.evidence_check_enabled and not guest,
+            "evidence_read": settings.evidence_check_enabled and bool(settings.llm_api_key) and not guest,
             # No language model: nothing reads a statement, so the card never says one is unread.
             "reading_on": bool(settings.llm_api_key),
         },
         status_code=status_code,
+        headers=PRIVATE_HEADERS if guest else None,  # one address, a guest's copy and a member's: never cached
     )
 
 
@@ -483,10 +494,12 @@ def enter_submit(
     )
 
 
-@app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_access)])
+@app.get("/", response_class=HTMLResponse, dependencies=[Depends(allow_guest_home)])
 def write_page(request: Request, issue: str | None = Query(None, max_length=200),
                solution: str | None = Query(None, max_length=400), evidence: str | None = Query(None, max_length=400),
                done: str | None = Query(None, max_length=20)) -> Response:
+    if is_guest(request):  # guests on Home: Home alone, about no item
+        return _render_index(request)
     return _render_index(request, about=about_for(issue, solution, evidence),
                          notice=write_notice(done, current_member(request)))
 
@@ -663,12 +676,17 @@ def read_statement(request: Request, data: ReadingRequest) -> Response:
     candidates = graph.candidates() if settings.llm_api_key else reading.Candidates.empty()
     result = reading.extract(data.text, name or "Anonymous", candidates, settings,
                              request_id=_request_id(request), writing_about=_writing_about(data, candidates))
+    return JSONResponse(reading_body(result))
+
+
+def reading_body(result) -> dict:
+    """What the form's script gets back from a reading (also a guest's, routes_guest_home)."""
     if result is None:
-        return JSONResponse({"payload": {"found": False}, "message": NOT_ANSWERING, "source": "manual"})
+        return {"payload": {"found": False}, "message": NOT_ANSWERING, "source": "manual"}
     message = ENGLISH_ONLY if not result.payload.language_ok else NOT_FOUND if not result.payload.found else ""
-    return JSONResponse({"payload": result.payload.model_dump(), "message": message,
-                         "source": "model" if result.payload.found else "manual", "extraction_raw": result.extraction_raw,
-                         "model": result.model, "latency_ms": result.latency_ms, "shortened": result.shortened})
+    return {"payload": result.payload.model_dump(), "message": message,
+            "source": "model" if result.payload.found else "manual", "extraction_raw": result.extraction_raw,
+            "model": result.model, "latency_ms": result.latency_ms, "shortened": result.shortened}
 
 
 def _card_result(data: PostRequest):

@@ -28,6 +28,9 @@ HOME_SENTENCE = (
 # Looking without an account: the address the guest band asks newcomers to write to (GUEST_CONTACT_EMAIL). John
 # publishes it in ROADMAP.md.
 DEFAULT_GUEST_CONTACT_EMAIL = "jkintree@gmail.com"
+# Guests on Home: uses of the language model a day, for one visitor and for all visitors together.
+DEFAULT_GUEST_HOME_PERSON_DAILY = 10
+DEFAULT_GUEST_HOME_SITE_DAILY = 100
 DEFAULT_LLM_BASE_URL = "https://api.deepseek.com"
 DEFAULT_LLM_MODEL = "deepseek-v4-flash"
 
@@ -84,6 +87,13 @@ class Settings:
     # on without accounts.
     guest_view_enabled: bool = False
     guest_contact_email: str = DEFAULT_GUEST_CONTACT_EMAIL
+    # Guests on Home (17 December 2026): a signed-out visitor may also open Home, ask a question and see the form
+    # the language model fills in from a statement, with nothing kept or posted. Off unless GUEST_HOME_ENABLED is
+    # set, and never on without GUEST_VIEW_ENABLED. Each use is a call to the language model, so a visitor gets
+    # GUEST_HOME_PERSON_DAILY of them a day and all visitors together GUEST_HOME_SITE_DAILY.
+    guest_home_enabled: bool = False
+    guest_home_person_daily: int = DEFAULT_GUEST_HOME_PERSON_DAILY
+    guest_home_site_daily: int = DEFAULT_GUEST_HOME_SITE_DAILY
 
     @property
     def is_local(self) -> bool:
@@ -106,6 +116,12 @@ def _site_url_ok(url: str, local: bool) -> bool:
 
 def _on(env: dict[str, str], name: str) -> bool:
     return (env.get(name) or "").strip().lower() in ("1", "true", "yes")
+
+
+def _count(env: dict[str, str], name: str, default: int) -> int:
+    """A whole number of uses a day, none or more; anything else is the default."""
+    value = (env.get(name) or "").strip()
+    return int(value) if value.isascii() and value.isdigit() else default
 
 
 HOME_MODES = ("off", "preview", "on")
@@ -140,6 +156,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         raise SystemExit("SITE_URL is not set")
     if accounts_enabled and not _site_url_ok(site_url, (env.get("APP_ENV") or "production") == "local"):
         raise SystemExit("SITE_URL must start with https://")
+    guest_view_enabled = _on(env, "GUEST_VIEW_ENABLED") and accounts_enabled
     return Settings(
         demo_passphrase=env["DEMO_PASSPHRASE"],
         secret_key=env["SECRET_KEY"],
@@ -170,8 +187,11 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         home_enabled=_mode(env, "HOME_ENABLED"),
         home_preview=_emails(env, "HOME_PREVIEW"),
         door_enabled=_on(env, "DOOR_ENABLED") and accounts_enabled,
-        guest_view_enabled=_on(env, "GUEST_VIEW_ENABLED") and accounts_enabled,
+        guest_view_enabled=guest_view_enabled,
         guest_contact_email=(env.get("GUEST_CONTACT_EMAIL") or "").strip() or DEFAULT_GUEST_CONTACT_EMAIL,
+        guest_home_enabled=_on(env, "GUEST_HOME_ENABLED") and guest_view_enabled,
+        guest_home_person_daily=_count(env, "GUEST_HOME_PERSON_DAILY", DEFAULT_GUEST_HOME_PERSON_DAILY),
+        guest_home_site_daily=_count(env, "GUEST_HOME_SITE_DAILY", DEFAULT_GUEST_HOME_SITE_DAILY),
     )
 
 

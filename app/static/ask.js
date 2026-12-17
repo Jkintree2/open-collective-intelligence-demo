@@ -106,7 +106,8 @@
     const giveUp = setTimeout(() => controller.abort(), WAIT_FOR);
     let data = null, response = null;
     try {
-      response = await fetch('/api/ask', {method: 'POST', signal: controller.signal,
+      // Home's box for a guest names a guest's own address (data-ask-url, GUEST_HOME_ENABLED).
+      response = await fetch(box.dataset.askUrl || '/api/ask', {method: 'POST', signal: controller.signal,
         headers: {'Content-Type': 'application/json', Accept: 'application/json'},
         body: JSON.stringify({question, earlier: asked.slice(-EARLIER), issue: box.dataset.issue || null, ...on(box)})});
       data = await response.json();

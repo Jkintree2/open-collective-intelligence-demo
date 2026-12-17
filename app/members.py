@@ -99,6 +99,24 @@ def allow_guest(request: Request) -> None:
     require_access(request)
 
 
+def allow_guest_home(request: Request) -> None:
+    """The door of Home (GET /) since guests on Home (GUEST_HOME_ENABLED, 17 December 2026): with the switch on, a
+    signed-out visitor comes in as a guest. Without it, or for a signed-in member, it is require_access."""
+    if config.get_settings().guest_home_enabled and current_member(request) is None:
+        request.state.guest = True
+        return
+    require_access(request)
+
+
+def require_guest_home(request: Request) -> None:
+    """The door of a guest's own addresses (/guest/home, /api/guest/...): not found without GUEST_HOME_ENABLED, and
+    whoever calls is served as a guest, with no account read, so nothing here is ever done in a member's name."""
+    if not config.get_settings().guest_home_enabled:
+        raise HTTPException(404)
+    request.state.member = None
+    request.state.guest = True
+
+
 def is_guest(request: Request) -> bool:
     """True only for a request allow_guest (or the About or sign-in page) let in without an account."""
     return bool(getattr(request.state, "guest", False))

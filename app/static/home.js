@@ -9,7 +9,9 @@
   const form = find('compose'), text = find('text');
   if (form?.dataset?.homeAsk === undefined) return;
   const box = find('home-ask'), unsure = find('home-unsure'), swap = find('home-switch');
-  const switchTo = {question: 'Post it as a statement instead', statement: 'Ask it as a question instead'};
+  const api = form.dataset.api;  // guests on Home: a guest's own addresses, where a statement is read and never posted
+  const switchTo = {question: api ? 'Read it as a statement instead' : 'Post it as a statement instead',
+    statement: 'Ask it as a question instead'};
   let way = null, last = '', sorting = false, sent = 0;  // sent: which send is the current one
 
   function went(kind) {  // the way the text went, and the link that sends it the other way
@@ -45,7 +47,7 @@
 
   async function kindOf(value) {
     try {
-      const response = await fetch('/api/home/kind', {method: 'POST',
+      const response = await fetch(api ? api + '/kind' : '/api/home/kind', {method: 'POST',
         headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({text: value})});
       const data = await response.json();
       if (response.status === 401 && data && data.redirect) { location.href = data.redirect; return null; }

@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
-{% if not editing %}<p class="sentence">{% if home_ask %}{{ home_sentence }}{% else %}{{ site_sentence }}{% endif %}</p>{% endif %}
+{% if not editing %}<p class="sentence">{% if home_ask or guest %}{{ home_sentence }}{% else %}{{ site_sentence }}{% endif %}</p>{% endif %}
 
-<form method="post" action="{% if editing %}/posts/{{ editing.id|urlencode }}/edit{% elif home_page %}/home{% else %}/posts{% endif %}" class="write" id="compose"{% if home_page %} data-home{% if home_ask %} data-home-ask{% endif %}{% if start %} data-start{% if about %}="/?{{ about.kind }}={{ about.key|urlencode }}"{% endif %}{% endif %}{% endif %}{% if evidence_check %} data-evidence-check{% endif %}{% if not reading_on %} data-no-reading{% endif %}{% if member %} data-member="{{ member.name }}"{% endif %}>
+<form method="post" action="{% if editing %}/posts/{{ editing.id|urlencode }}/edit{% elif guest %}/guest/home{% elif home_page %}/home{% else %}/posts{% endif %}" class="write" id="compose"{% if home_page %} data-home{% if home_ask %} data-home-ask{% endif %}{% if start %} data-start{% if about %}="/?{{ about.kind }}={{ about.key|urlencode }}"{% endif %}{% endif %}{% endif %}{% if evidence_check %} data-evidence-check{% endif %}{% if not reading_on %} data-no-reading{% endif %}{% if member %} data-member="{{ member.name }}"{% elif guest %} data-member="A guest" data-api="/api/guest"{% endif %}>
 {% if home_page and about %}  <input type="hidden" name="{{ about.kind }}" value="{{ about.key }}">
-{% endif %}  {% if not member %}
+{% endif %}  {% if guest %}
+  {#- Guests on Home (GUEST_HOME_ENABLED): no name to give and nothing to post; the form's script still looks for the box. #}
+  <input id="anonymous" name="anonymous" type="checkbox" hidden>
+  {% elif not member %}
   <div class="name-row">
     <div class="field">
       <label for="display_name">Your name</label>
@@ -24,8 +27,8 @@
   <p id="counter" hidden></p>
   <p id="compose-message" class="notice" role="status" aria-live="polite"></p>
 {% if home_ask %}  <div id="home-unsure" class="home-unsure"{% if not unsure %} hidden{% endif %}>
-    <p>Is this a statement to post, or a question to ask?</p>
-    <button type="submit" name="kind" value="statement" class="primary">Post it</button>
+    <p>{% if guest %}Is this a statement, or a question to ask?{% else %}Is this a statement to post, or a question to ask?{% endif %}</p>
+    <button type="submit" name="kind" value="statement" class="primary">{% if guest %}Read it as a statement{% else %}Post it{% endif %}</button>
     <button type="submit" name="kind" value="question" class="primary">Ask it</button>
   </div>
 {% endif %}  {% if member %}
@@ -40,10 +43,12 @@
     <button type="button" id="retry" class="quiet" hidden>Try again</button>
   </div>
 {% if home_ask %}  <button type="button" id="home-switch" class="quiet home-switch" hidden></button>
-  <section class="ask home-ask" id="home-ask" data-ask{% if about %} data-{{ about.kind }}="{{ about.key }}"{% endif %} hidden aria-label="Answers">
+  <section class="ask home-ask" id="home-ask" data-ask{% if about %} data-{{ about.kind }}="{{ about.key }}"{% endif %}{% if guest %} data-ask-url="/api/guest/ask"{% endif %}{% if not answer %} hidden{% endif %} aria-label="Answers">
     <p class="ask-status" data-ask-status aria-live="polite"></p>
     <p class="ask-note">Answers sum up what is in the database in two or three sentences, including views that differ; ask “Tell me more” for a longer answer.</p>
-    <div class="ask-answers" data-ask-answers aria-live="polite"></div>
+    <div class="ask-answers" data-ask-answers aria-live="polite">{% if answer %}{% set ask_question = answer.question %}{% set ask_result = answer.result %}
+{% include "_answer.html" %}
+    {% endif %}</div>
   </section>
 {% endif %}  <section id="card" class="card" hidden aria-labelledby="card-title">
     <h2 id="card-title">Here is what we found</h2>
@@ -55,13 +60,20 @@
     <button type="button" class="quiet" id="add-solution">+ add a solution</button>
     <h3>Evidence</h3><div id="evidence-rows"></div>
     <button type="button" class="quiet" id="add-evidence">+ add evidence</button>
-    <h3 id="sentences-title">What this will add</h3><ul id="sentences" aria-live="polite"></ul>
+    <h3 id="sentences-title">{% if guest %}What this would add{% else %}What this will add{% endif %}</h3><ul id="sentences" aria-live="polite"></ul>
     <p id="card-errors" class="notice" role="status"></p>
-    <button type="button" id="post" class="primary" disabled>Post</button>
+{% if guest %}    {#- Guests on Home: nothing to post with. The form's script looks for these three, so they stay in the page,
+        hidden and switched off; the server has no address that would take a guest's post. Client facing, a draft for John. #}
+    <p class="notice guest-form-note">This is the form the language model fills in from a statement. You are looking around without an account, so nothing here is added to the database. To post, write to John Kintree at <a href="mailto:{{ guest_contact }}">{{ guest_contact }}</a> and ask to be entered.</p>
+    <button type="button" id="post" hidden disabled></button>
+    <button type="button" id="discard" class="quiet">Discard</button>
+    <button type="button" id="plain" hidden disabled></button>
+    <p id="credit" hidden></p>
+{% else %}    <button type="button" id="post" class="primary" disabled>Post</button>
     <button type="button" id="discard" class="quiet">Discard</button>
     <button type="button" id="plain" class="quiet">Post my words only, without an issue</button>
     <p id="credit" class="counts"></p>
-  </section>
+{% endif %}  </section>
 </form>
 <script>
   var anon = document.getElementById('anonymous'), nameField = document.getElementById('display_name');
@@ -69,8 +81,8 @@
   anon.addEventListener('change', syncName); syncName();
 </script>
 {% if evidence_check %}<script src="/static/evidence_check.js?v={{ asset_version }}" defer></script>{% endif %}
-{% if switches().follow_ups %}<script src="/static/followups.js?v={{ asset_version }}" defer></script>{% endif -%}
-{% if switches().places %}<script src="/static/place.js?v={{ asset_version }}" defer></script>{% endif -%}
+{% if switches().follow_ups and not guest %}<script src="/static/followups.js?v={{ asset_version }}" defer></script>{% endif -%}
+{% if switches().places and not guest %}<script src="/static/place.js?v={{ asset_version }}" defer></script>{% endif -%}
 <script src="/static/card.js?v={{ asset_version }}" defer></script>
 <script src="/static/dictation.js?v={{ asset_version }}" defer></script>
 <script src="/static/app.js?v={{ asset_version }}" defer></script>
