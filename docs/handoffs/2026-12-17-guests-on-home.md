@@ -65,13 +65,17 @@ All the words a guest reads are a first draft for John: `app/guest_home.py`, the
 
 Nothing touched production, and no call went to the real language model; a stand-in on the local machine answered.
 
-* `python -m pytest` from a clean copy of the branch: 2077 passed, 208 skipped (the live set), 1 failed, the
-  cards runner test that needs a `.git` folder, which the copy did not have; it passes in the checkout.
+* `python -m pytest` from a clean export of the commit: 2077 passed, 211 skipped (the live set), 1 failed, the
+  cards runner test that needs a `.git` folder, which the export did not have; it passes in the checkout.
   `tests/test_guest_home.py` alone: 70 passed (a guest can ask; sees the form; every write address refuses; each
   limit trips and is apart from the members'; switch off is as before; no name reaches the language model).
 * `node --test tests/*.cjs`: 176 passed (172 before).
-* Live set against a disposable Neo4j on port 7692: `tests/test_live_guest_home.py` 3 passed (nothing is written
-  by a guest's question or statement), `tests/test_live_guest_view.py` 4 passed. See "Not verified" for the rest.
+* The whole live set (`-m live`) against a disposable Neo4j on port 7692: 211 passed, the three in
+  `tests/test_live_guest_home.py` among them (nothing is written by a guest's question or statement).
+* `python -m scripts.smoke --url <the local site> --ref HEAD --guest on --guest-home on` against the site run
+  from a clean export of the commit: 29 of 29. Run from a checkout on a drive that leaves `._` files in
+  `app/static/`, the site's stamp for scripts and style differs from the commit's and that one line fails; that
+  is the drive, not the change.
 * In a browser, the local site on that database with the switch on and the visitor limit set to 4: Home opened
   signed out with the band and Home in the menu; a statement opened the form filled in with "What this would add"
   and no Post button; a question was answered with two sources, both "A member"; the fifth use got the visitor's
