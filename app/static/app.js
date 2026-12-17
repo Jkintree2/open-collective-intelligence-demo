@@ -8,10 +8,12 @@
   const tooLong = 'That is longer than this demo can read at once. Please shorten it to a few paragraphs.';
   // v0.3 Home with asking (data-home-ask): home.js sends the box, as a statement through read() or as a question.
   const home = form.dataset?.homeAsk !== undefined;
+  // Guests on Home (GUEST_HOME_ENABLED): the form calls a guest's own addresses (/api/guest/...), which post nothing.
+  const api = form.dataset?.api;
   const readLabel = home ? 'Read my statement or question' : 'Read my statement';
   let readController, slowTimer, abandonTimer;
   async function request(url, body, signal) {
-    const response = await fetch(url, {method: body ? 'POST' : 'GET', signal,
+    const response = await fetch(api ? url.replace(/^\/api/, api) : url, {method: body ? 'POST' : 'GET', signal,
       headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
     let data = null;
     try { data = await response.json(); } catch (parseError) { data = null; }
@@ -30,6 +32,7 @@
     return response.text();
   }
   async function refreshLists() {
+    if (api) return;  // a guest adds nothing to the list
     find('feed').innerHTML = await fragment('/feed');
   }
   const card = window.ociCard({find, request, unavailable, stopDictation: () => dictation.stop(), stopReading, updateText,
@@ -94,9 +97,9 @@
   find('add-issue').addEventListener('click', () => card.addRow('issues'));
   find('add-solution').addEventListener('click', () => card.addRow('solutions'));
   find('add-evidence').addEventListener('click', () => card.addRow('evidence', card.handEvidence()));
-  find('plain').addEventListener('click', card.openPlain);
+  if (!api) find('plain').addEventListener('click', card.openPlain);  // a guest's page has neither button to press
   find('discard').addEventListener('click', () => { dictation.stop(); stopReading(); find('card').hidden = true; card.changed(); text.focus(); });
-  find('post').addEventListener('click', card.post);
+  if (!api) find('post').addEventListener('click', card.post);
   // Enter in a field on the card would submit the form, reading the statement again and putting away what the writer
   // added (review, 11 November 2026); a name box takes Enter itself, and the card's own buttons post it.
   find('card').addEventListener('keydown', event => { if (event.key === 'Enter' && event.target?.tagName === 'INPUT') event.preventDefault(); });

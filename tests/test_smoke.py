@@ -8,7 +8,7 @@ STATIC = {"app.css": b"body {}", "card.js": b"// card"}
 
 
 def site(static=STATIC, version=None, cookie_ok="good", gate=lambda path: "/sign-in?next=" + path,
-         about=False, ask=False, head=True, my_heading="My statements", guest=None):
+         about=False, ask=False, head=True, my_heading="My statements", guest=None, guest_home=None):
     seen = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -35,6 +35,8 @@ def site(static=STATIC, version=None, cookie_ok="good", gate=lambda path: "/sign
             return httpx.Response(303, headers={"location": "https://site.example/sign-in?next=/ask"})
         if path == "/issues" and guest is not None and not cookie:
             return httpx.Response(200, text=guest)
+        if path == "/" and guest_home is not None and not cookie:
+            return httpx.Response(200, text=guest_home)
         if path == "/robots.txt" and guest is not None:
             return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
         if path in GATED:
@@ -145,3 +147,34 @@ def test_an_issues_page_open_signed_out_without_the_band_or_noindex_fails():
     for page in ("<h1>Issues</h1>", GUEST_PAGE.replace('<meta name="robots" content="noindex">', "")):
         client, _ = site(guest=page)
         assert failed(run(client, STATIC, guest=True)) == ["/issues signed out opens as a guest (guest view on)"]
+
+
+GUEST_HOME_PAGE = (GUEST_PAGE + '<form method="post" action="/guest/home" class="write" id="compose">'
+                   '<button type="button" id="post" hidden disabled></button></form>')
+
+
+def test_home_may_open_for_guests_with_the_band_noindex_and_a_box_that_cannot_post():
+    """GUEST_HOME_ENABLED (guests on Home, 17 December 2026): signed out, / opens as a guest's Home, by GET and HEAD."""
+    client, _ = site(guest=GUEST_PAGE, guest_home=GUEST_HOME_PAGE)
+    checks = run(client, STATIC, guest=True, guest_home=True)
+    assert failed(checks) == []
+    assert "/ signed out opens as a guest's Home (guests on Home on)" in names(checks)
+    assert "HEAD / signed out opens (guests on Home on)" in names(checks)
+    assert "/ signed out goes to sign in" not in names(checks) and "HEAD / signed out goes to sign in" not in names(checks)
+
+
+def test_guests_on_home_switched_on_by_mistake_or_lost_fails():
+    client, _ = site(guest=GUEST_PAGE, guest_home=GUEST_HOME_PAGE)
+    assert failed(run(client, STATIC, guest=True)) == ["/ signed out goes to sign in",
+                                                        "HEAD / signed out goes to sign in"]
+    client, _ = site(guest=GUEST_PAGE)
+    assert failed(run(client, STATIC, guest=True, guest_home=True)) == [
+        "/ signed out opens as a guest's Home (guests on Home on)", "HEAD / signed out opens (guests on Home on)"]
+
+
+def test_a_guests_home_with_a_post_button_or_without_noindex_fails():
+    for page in (GUEST_HOME_PAGE.replace(" hidden disabled", ""), GUEST_HOME_PAGE.replace("/guest/home", "/home"),
+                 GUEST_HOME_PAGE.replace('<meta name="robots" content="noindex">', "")):
+        client, _ = site(guest=GUEST_PAGE, guest_home=page)
+        assert failed(run(client, STATIC, guest=True, guest_home=True)) == [
+            "/ signed out opens as a guest's Home (guests on Home on)"]

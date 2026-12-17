@@ -1551,3 +1551,73 @@ linking to the Issues page.
 ### Search engines (not client-facing)
 
 Every page drawn for a guest, the sign-in page included, carries `<meta name="robots" content="noindex">`, and `/robots.txt` answers `User-agent: *` / `Disallow: /`. With the switch off `/robots.txt` is not found, as before.
+
+## Guests on Home (added 17 December 2026)
+
+John, 16 and 17 December 2026: a guest should also reach Home, ask questions, and enter a statement to see the form the language model fills in, without being able to post to the database. Shown only with `GUEST_HOME_ENABLED` set (not client-facing), never without `GUEST_VIEW_ENABLED`; unset, Home sends a signed-out visitor to sign in, as before. A guest gets Home whatever `HOME_ENABLED` says; the box takes questions only with `ASK_ENABLED`. All copy below is **client-facing** and a draft for John.
+
+### Header and band
+
+For a guest the header links read "Home", "Issues", "About" (only with `ABOUT_ENABLED`) and "Sign in"; the site name opens Home. The band's first line becomes:
+
+> You are looking around without an account. To post or approve, write to John Kintree at {jkintree@gmail.com} and ask to be entered.
+
+### The sentence at the top of Home
+
+> Write what you think, or ask a question, about an issue that matters to you. A question is answered from the database everyone here shares. A statement is read by the language model, which fills in a form with your issue, your claim, and any evidence and solution, so you can see how it works. Nothing is added to the database without an account.
+
+Without `ASK_ENABLED`:
+
+> Write what you think about an issue that matters to you. Your statement is read by the language model, which fills in a form with your issue, your claim, and any evidence and solution, so you can see how it works. Nothing is added to the database without an account.
+
+### The box
+
+As a member's Home: the label "Write or dictate your statement or question in the box.", the Dictate button and "Read my statement or question". No name field and no "Post anonymously". When the site can't tell a statement from a question:
+
+> Is this a statement, or a question to ask?
+
+with the buttons "Read it as a statement" and "Ask it". The link under the box that sends a text the other way reads "Read it as a statement instead" or "Ask it as a question instead".
+
+### A question
+
+Answered in place under the button, as for a member, from the whole database, with its numbered sources. A post among the sources reads "A member, {date}: “{first 200 characters}” On {issue}" (an anonymous post "Anonymous"), and the language model is given "A member" in place of every name, so no answer can hold one. The question is not kept: it has no answer page and is in no list. A question about the asker ("Who am I?") gets the members' line that the site cannot tell who they are. Questions about the site itself (the About page as a fourth document) stay with the readers Home is on for.
+
+### A statement and the form
+
+The form opens as for a member, "Here is what we found", with its Issue, Solutions and Evidence rows, which the guest may change, and the list under:
+
+> What this would add
+
+whose lines name the guest as:
+
+> A guest
+
+In place of "Post", "Post my words only, without an issue" and the credit line, one line:
+
+> This is the form the language model fills in from a statement. You are looking around without an account, so nothing here is added to the database. To post, write to John Kintree at {jkintree@gmail.com} and ask to be entered.
+
+"Discard" stays. A link typed into an evidence row is never read for a guest, and the form asks no follow-up questions and has no Place row.
+
+### Recent posts
+
+The statements, newest first, each with "A member" or "Anonymous" as on the other guest pages. No questions, no Edit or Delete.
+
+### Limits
+
+Each question and each statement read is a call to the language model. A guest's are counted apart from the members' (not client-facing: `GUEST_HOME_PERSON_DAILY`, 10 unless set; `GUEST_HOME_SITE_DAILY`, 100 unless set; five a minute for all guests). The lines:
+
+> You have tried this {10} times today, which is as far as a visit without an account goes. Please come back tomorrow, or write to John Kintree at {jkintree@gmail.com} and ask to be entered.
+
+> Visitors without an account have used the language model as much as the site allows today. Please come back tomorrow, or write to John Kintree at {jkintree@gmail.com} and ask to be entered.
+
+> Many visitors are trying the site just now. Please wait a minute and try again.
+
+### Without JavaScript
+
+A question is answered on Home, under the box. A statement comes back in the box with:
+
+> Showing the form needs JavaScript, which is switched off in this browser. Switch it on and press the button again to see the form filled in.
+
+### Still closed to a guest
+
+Posting by any route, approve and oppose, editing and deleting, the Ask page and the kept answers, My posts, My statements, My account, Enter a person, `/changes`, the back room and `/mcp`, each as before. Every page a guest reads keeps `noindex`.

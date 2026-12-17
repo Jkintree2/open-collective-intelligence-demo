@@ -8,7 +8,8 @@ password prompt, and that the served scripts and style are exactly the ones in -
 pages put on their links, and each file's bytes). The pages behind a Phase 3 switch (`/about`, `/ask`)
 pass either way, not found while the switch is off or the page when it is on, and the line says which. So does
 /issues with GUEST_VIEW_ENABLED: signed out it either sends you to sign in or, switched on, opens with the guest
-band and noindex.
+band and noindex. And so does / with GUEST_HOME_ENABLED (guests on Home): signed out it sends you to sign in or,
+with --guest-home on, opens as a guest's Home, with the band, noindex and the box that posts nothing.
 It also sends the HEAD check UptimeRobot's free monitors send, to /health and to /.
 With OCI_SMOKE_COOKIE set to an `oci_member` cookie copied from a signed-in browser, it also opens the
 signed-in pages. The cookie is never printed.
@@ -31,6 +32,9 @@ GATED = ("/", "/issues", "/people", "/my-statements", "/account", "/changes")
 # the band and noindex; switched off they send you to sign in like the rest.
 GUEST_OPEN = ("/issues",)
 GUEST_MARKS = ("You are looking around without an account.", '<meta name="robots" content="noindex">')
+# Guests on Home (GUEST_HOME_ENABLED): signed out, / opens as a guest's Home, whose box goes to a guest's own
+# address and whose Post button is hidden and switched off.
+GUEST_HOME_MARKS = GUEST_MARKS + ('action="/guest/home"', '<button type="button" id="post" hidden disabled></button>')
 # /my-statements reads "My posts" for an account Home is on for (v0.3, John, 7 November): either heading passes.
 SIGNED_IN = {"/": ("Recent posts",), "/issues": ("Issues",),
              "/my-statements": ("<h1>My statements</h1>", "<h1>My posts</h1>"), "/account": ("<h1>My account</h1>",)}
@@ -74,9 +78,10 @@ def _switched(name: str, response: httpx.Response, on: bool) -> Check:
 
 
 def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = None,
-        guest: bool = False) -> list[Check]:
+        guest: bool = False, guest_home: bool = False) -> list[Check]:
     """`guest` says whether GUEST_VIEW_ENABLED should be on: the guest pages must then open with the band and
-    noindex, and otherwise must send to sign in, so a switch set by mistake (or lost) fails the check."""
+    noindex, and otherwise must send to sign in, so a switch set by mistake (or lost) fails the check.
+    `guest_home` says the same of GUEST_HOME_ENABLED and Home (/), by GET and by HEAD."""
     checks: list[Check] = []
     sign_in = client.get("/sign-in", timeout=WAKE_SECONDS)
     checks.append(Check("sign-in page", sign_in.status_code == 200 and "Sign in" in sign_in.text,
@@ -97,6 +102,12 @@ def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = Non
                                 f"answered {response.status_code}" if response.status_code != 200
                                 else "no guest band or no noindex"))
             continue
+        if path == "/" and guest_home:
+            checks.append(Check("/ signed out opens as a guest's Home (guests on Home on)",
+                                response.status_code == 200 and all(mark in response.text for mark in GUEST_HOME_MARKS),
+                                f"answered {response.status_code}" if response.status_code != 200
+                                else "no guest band, no noindex, or a box that could post"))
+            continue
         checks.append(Check(f"{path} signed out goes to sign in", _sends_to_sign_in(response),
                             f"answered {response.status_code}"))
     if guest:
@@ -107,7 +118,11 @@ def run(client: httpx.Client, static: dict[str, bytes], cookie: str | None = Non
     checks.append(Check("HEAD /health (the uptime monitors' check)", health.status_code == 200,
                         f"answered {health.status_code}"))
     home = client.head("/")
-    checks.append(Check("HEAD / signed out goes to sign in", _sends_to_sign_in(home), f"answered {home.status_code}"))
+    if guest_home:
+        checks.append(Check("HEAD / signed out opens (guests on Home on)", home.status_code == 200,
+                            f"answered {home.status_code}"))
+    else:
+        checks.append(Check("HEAD / signed out goes to sign in", _sends_to_sign_in(home), f"answered {home.status_code}"))
     forgot = client.get("/forgot-password")
     checks.append(Check("forgot password page", forgot.status_code == 200, f"answered {forgot.status_code}"))
     admin = client.get("/admin")
@@ -136,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ref", default="origin/main", help="the commit the site should be running")
     parser.add_argument("--guest", choices=("on", "off"), default="off",
                         help="whether GUEST_VIEW_ENABLED should be on (default off): a mismatch fails")
+    parser.add_argument("--guest-home", choices=("on", "off"), default="off",
+                        help="whether GUEST_HOME_ENABLED should be on (default off): a mismatch fails")
     args = parser.parse_args(argv)
     if not args.url or urlsplit(args.url).scheme not in ("http", "https"):
         print("Give the site's address with --url, or set SITE_URL.")
@@ -149,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     with httpx.Client(base_url=args.url.rstrip("/"), follow_redirects=False, timeout=20,
                       headers={"User-Agent": "oci-smoke-check"}) as client:
         try:
-            checks = run(client, static, cookie, guest=args.guest == "on")
+            checks = run(client, static, cookie, guest=args.guest == "on", guest_home=args.guest_home == "on")
         except httpx.RequestError as exc:
             print(f"FAIL  the site did not answer ({type(exc).__name__})")
             return 1

@@ -295,3 +295,14 @@ test('a tap on a listed question puts it in the box', () => {
   p.click({target: {closest: () => null}});  // anywhere else: nothing happens
   assert.equal(p.field.value, 'Who opposes it?');
 });
+
+test('a box that names its own address asks there (guests on Home)', async () => {
+  const p = page();
+  p.ask('Why?');
+  assert.equal(p.requests[0].url, '/api/ask');
+  const guest = page();
+  guest.box.dataset.askUrl = '/api/guest/ask';
+  guest.ask('Why?');
+  assert.equal(guest.requests[0].url, '/api/guest/ask');
+  assert.deepEqual(guest.requests[0].body, {question: 'Why?', earlier: [], issue: null});
+});

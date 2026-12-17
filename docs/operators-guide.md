@@ -452,6 +452,45 @@ The address in the band is the one you publish in the project's ROADMAP. To use 
 
 Whoever helps you with the site can run its read only check after the switch: it says whether the Issues page opens for visitors without an account or sends them to sign in.
 
+## Guests on Home
+
+This part lets a visitor without an account try the site as well as read it: they can open Home, ask a question, and write a statement to see the form the language model fills in from it. It has its own switch in Render, `GUEST_HOME_ENABLED`, and until it is set nothing changes: Home still sends a visitor without an account to sign in. It works only together with "Looking without an account" (`GUEST_VIEW_ENABLED`).
+
+To switch it on:
+
+1. Sign in to Render and open your service.
+2. Click **Environment**.
+3. Add `GUEST_HOME_ENABLED` with the value `true`. Click **Save**. Render restarts the site. This takes a few minutes.
+
+To switch it off, delete the value and save. Nothing in the database changes either way.
+
+What a visitor without an account can then do:
+
+* Open Home. The menu gains "Home", and the site's name opens it.
+* Ask a question in Home's box. It is answered from the whole database, with its sources, as for a member. Every member's name reads "A member", in the answer and in its sources, and the language model itself is given no names. This needs Ask to be switched on (`ASK_ENABLED`); without it Home only reads statements.
+* Write a statement and press the button. The language model reads it and the form opens, filled in with the issue, the claim, and any evidence and solution, with the lines under "What this would add". They can change the form to see how it works.
+
+What they still cannot do:
+
+* Post. The form has no Post button for them. In its place a line says: "This is the form the language model fills in from a statement. You are looking around without an account, so nothing here is added to the database. To post, write to John Kintree at jkintree@gmail.com and ask to be entered." The site also has no address that would take a post from them, so nothing they do is written to the database.
+* Have a question kept. A question from a visitor without an account is answered and then forgotten. It is in nobody's list.
+* Have a link read. The pages behind evidence links are read only for members.
+* Approve, oppose, edit, see My posts or My account, or anything else that needed an account before.
+
+The band under the menu then reads: "You are looking around without an account. To post or approve, write to John Kintree at jkintree@gmail.com and ask to be entered."
+
+Every question and every statement a visitor sends is a call to the language model, which costs money, so visitors have limits of their own, apart from the members':
+
+* One visitor: 10 a day, questions and statements together. To change it, add `GUEST_HOME_PERSON_DAILY` in Render with another number.
+* All visitors together: 100 a day. To change it, add `GUEST_HOME_SITE_DAILY` with another number. With `0`, no visitor can use the language model at all.
+* All visitors together: 5 in any minute.
+
+A visitor who reaches a limit reads a line that says so and asks them to come back tomorrow, or to write to you and ask to be entered. The site tells one visitor from another by the address their request comes from, so several people behind one connection share one count. The counts start again whenever the site restarts. Members' limits are not touched by any of this.
+
+The wording on a visitor's Home is a draft for you to change.
+
+Whoever helps you with the site can run its read only check after the switch: it says whether Home opens for visitors without an account or sends them to sign in.
+
 ## Who to ask
 
 For accounts, entering people and the back room, you are in charge. For anything that means changing how the site works, or putting a copy back, ask a developer. The list of things planned for later came with this guide. Hand it to whoever helps you, so nobody starts from scratch.

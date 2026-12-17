@@ -22,9 +22,9 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from app import ask, ask_own, config, graph, graph_ask, graph_item_pages, graph_questions, home, home_lists
+from app import ask, ask_own, config, graph, graph_ask, graph_item_pages, graph_questions, guest_home, home, home_lists
 from app.auth import DailyLimit, KeyedLimit, MinuteBucket
-from app.members import current_member, require_access, require_same_origin
+from app.members import current_member, is_guest, require_access, require_same_origin
 from app.pages import page
 from app.routes_evidence import reader_key
 from app.text import make_key
@@ -155,7 +155,10 @@ def run(request: Request, question: str, earlier: list[str], issue: str | None,
         solution: str | None = None, evidence: str | None = None) -> tuple[int, dict]:
     """The answer as the page shows it, with its status code. Checks run in the order the page lists its
     lines; the reading service is counted only when it is called. A question asked on a solution's or a
-    piece of evidence's page (GitHub issue 55) is answered from what it holds, and its body names it."""
+    piece of evidence's page (GitHub issue 55) is answered from what it holds, and its body names it.
+    A guest's question (guests on Home, 17 December 2026) is answered from the whole database with every member's
+    name read as "A member", counted against the guests' own limits, and never kept."""
+    guest = is_guest(request)
     question = " ".join(question.split())
     if not question:
         return 400, {"message": NO_QUESTION}
@@ -173,7 +176,7 @@ def run(request: Request, question: str, earlier: list[str], issue: str | None,
     if not settings.llm_api_key:
         return 200, {"message": NO_SERVICE}
     started = _now()
-    whole = lambda: ask.record_digest(ask.lookup_question(question, earlier))  # noqa: E731
+    whole = lambda: ask.record_digest(ask.lookup_question(question, earlier), with_names=not guest)  # noqa: E731
     digest = getattr(ask, DIGESTS[about["kind"]])(about["key"]) if about else whole()
     if digest is None:
         raise HTTPException(404)
@@ -190,7 +193,7 @@ def run(request: Request, question: str, earlier: list[str], issue: str | None,
         _keep_unanswered(request, question)
         return 200, {"status": "empty", "message": ask.EMPTY, "paragraphs": [], "sources": [], "partial": None,
                      **named}
-    if (refused := _take(reader_key(request))) is not None:
+    if (refused := guest_home.take(request, "question") if guest else _take(reader_key(request))) is not None:
         return 429, {"message": refused}
     request_id = getattr(request.state, "request_id", None)
     result = ask.answer(question, earlier, digest, settings, site_questions=site_questions,
@@ -263,7 +266,10 @@ def _widen(request: Request, question: str, earlier: list[str], whole: Any, noth
 def _keep(request: Request, question: str, issue: str | None, answer: dict[str, Any], **on: str) -> str | None:
     """The question's id. The answer is shown whatever happens here: a question that cannot be kept is only
     logged, and listed without a link. `on` is a solution's or a piece of evidence's key (GitHub issue 55). With Home
-    on for this member (v0.3, John, 7 November), the question is linked to them for My posts; otherwise to nobody."""
+    on for this member (v0.3, John, 7 November), the question is linked to them for My posts; otherwise to nobody.
+    A guest's question is never kept."""
+    if is_guest(request):
+        return None
     asker = request.state.member.key if home.home_on(request) else None
     try:
         return graph_questions.keep(question, issue, datetime.now(timezone.utc), answer, person_key=asker, **on)
@@ -277,7 +283,7 @@ def _keep_unanswered(request: Request, question: str) -> None:
     member who asked it, as context for the statement they write next, and shown only on their own lists. Only with
     Home on for them (otherwise nobody would ever see it), and never one with no words of its own. The empty line is
     shown whatever happens here."""
-    if not ask.has_own_words(question) or not home.home_on(request):
+    if not ask.has_own_words(question) or not home.home_on(request) or is_guest(request):
         return
     try:
         graph_questions.keep_unanswered(question, datetime.now(timezone.utc), person_key=request.state.member.key)

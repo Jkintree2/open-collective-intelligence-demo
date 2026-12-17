@@ -31,6 +31,7 @@ from app.check import MONTHS, source_words
 from app.config import Settings
 from app.extract import call_model
 from app.fetch_video import is_video
+from app.guest import A_MEMBER
 from app.principles import DOCUMENTS as GUIDING, guiding_block
 
 log = logging.getLogger("oci")
@@ -258,6 +259,12 @@ def _who(post: dict[str, Any]) -> str:
     return post.get("display_name") or ANONYMOUS
 
 
+def _a_member(post: dict[str, Any]) -> str:
+    """A post's name for a guest (guests on Home, 17 December 2026): "A member" in place of the writer's name, so
+    neither the language model nor the answer's sources ever hold it; an anonymous post stays "Anonymous"."""
+    return ANONYMOUS if _who(post) == ANONYMOUS else A_MEMBER
+
+
 def _snippet(text: str) -> str:
     return text if len(text) <= SNIPPET else text[:SNIPPET].rstrip() + "\u2026"
 
@@ -298,12 +305,14 @@ def _home(row: dict[str, Any], asked: list[str]) -> dict[str, Any] | None:
 def build(scope: str, issues: list[dict[str, Any]], solutions: list[dict[str, Any]],
           evidence_rows: list[dict[str, Any]], posts: list[tuple[dict[str, Any], str]], *,
           cap: int = DIGEST_CHARS, today: date | None = None, asked_about: str | None = None,
-          lead: Iterable[str] = (), ahead: Iterable[str] = ()) -> Digest:
+          lead: Iterable[str] = (), ahead: Iterable[str] = (), with_names: bool = True) -> Digest:
     """The digest from rows already read. `scope` is the issue's name, or None for the whole record;
     `issues` are {key, name, parent, sub_issues, people, claims}; `solutions` Q40 and Q42 rows (repeats
     dropped by key); `evidence_rows` Q41 rows; `posts` (Q6 row, the issue key it was read under).
     `asked_about` names a solution or a piece of evidence asked about on its own page (GitHub issue 55),
-    whose issues then come first in `issues`. The posts in `lead` are read before the others (record_digest)."""
+    whose issues then come first in `issues`. The posts in `lead` are read before the others (record_digest).
+    Without `with_names` (a guest's question) every post is by "A member" or "Anonymous"."""
+    who = _who if with_names else _a_member
     first: dict[str, dict[str, Any]] = {}
     for row in solutions:
         first.setdefault(row["key"], row)
@@ -408,7 +417,7 @@ def build(scope: str, issues: list[dict[str, Any]], solutions: list[dict[str, An
                 took.setdefault(pid, []).append(f"{s_ids[row['key']]} {stance['stance']}")
 
     def post_entry(post: dict[str, Any]) -> dict[str, Any]:
-        entry = {"id": p_ids[post["id"]], "by": _who(post), "date": _day(post.get("created_at"))}
+        entry = {"id": p_ids[post["id"]], "by": who(post), "date": _day(post.get("created_at"))}
         if (edited := _day(post.get("edited_at"))):
             entry["edited"] = edited
         if post["id"] in took:
@@ -440,7 +449,7 @@ def build(scope: str, issues: list[dict[str, Any]], solutions: list[dict[str, An
         names.update((item["key"], item["name"]) for item in row["issues"])
     sources: dict[str, Source] = {}
     for post, issue_key in kept:
-        sources[p_ids[post["id"]]] = Source(p_ids[post["id"]], "post", _who(post), _day(post.get("created_at")),
+        sources[p_ids[post["id"]]] = Source(p_ids[post["id"]], "post", who(post), _day(post.get("created_at")),
                                             _snippet(post.get("text") or ""),
                                             search.issue_href(issue_key) if issue_key else None,
                                             names.get(issue_key), post["id"])
@@ -553,7 +562,8 @@ def pick_issues(name_rows: list[dict[str, Any]], post_rows: list[dict[str, Any]]
     return list(dict.fromkeys(key for key in keys if key))[:limit]
 
 
-def record_digest(question: str, *, cap: int = DIGEST_CHARS, today: date | None = None) -> Digest:
+def record_digest(question: str, *, cap: int = DIGEST_CHARS, today: date | None = None,
+                  with_names: bool = True) -> Digest:
     """The digest for a question asked of the whole record: the issues the question's words find (up
     to three, then the homes of the top solutions; issue_query), the top and the most opposed solutions with
     the posts behind their stances, and the top evidence. The posts about the issues the words found, and the
@@ -611,7 +621,8 @@ def record_digest(question: str, *, cap: int = DIGEST_CHARS, today: date | None 
     # A post holding every word asked is read first of all, so the cap never cuts it. One word alone says too little.
     every = [row["id"] for row in post_rows
              if len(words) >= 2 and search.words_held(row["text"], words) == len(words)][:RECORD_FOUND_POSTS]
-    return build(None, issues, solutions + top, evidence, posts, cap=cap, today=today, lead=lead, ahead=every)
+    return build(None, issues, solutions + top, evidence, posts, cap=cap, today=today, lead=lead, ahead=every,
+                 with_names=with_names)
 
 
 def _found_posts(rows: list[dict[str, Any]], read: set[str], structure: dict[str, list[dict[str, Any]]],
