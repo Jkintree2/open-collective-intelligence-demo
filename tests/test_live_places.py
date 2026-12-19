@@ -193,3 +193,19 @@ def test_q72_counts_a_proposal_for_the_issue_and_not_a_stance(live_graph):
     rows = graph_places.issue_post_places("flooding")
     # Cy's stance on a solution already in the record proposes nothing, so it is not one of the issue's posts.
     assert sorted(row["country"] for row in rows) == ["NL", "NL"]
+
+
+def test_q73_reads_the_posts_that_submit_a_piece_of_evidence_or_speak_to_it(live_graph):
+    # Phase C (John, 19 December 2026): "Future statements about that evidence could have the location prefilled."
+    hail = {"name": "Hail storm in Wichita", "about": "Climate change", "stance": "supports"}
+    climate = [{"name": "Climate change"}]
+    post(live_graph, "acct:ada", "Hail", minutes=1, country="US", area="Wichita", issues=climate, evidence=[hail])
+    post(live_graph, "acct:bob", "Hail again", minutes=2, country="US", area="wichita", evidence=[hail])
+    post(live_graph, "acct:cy", "Not that bad", minutes=3, country="US", area="Wichita",
+         evidence=[{"name": "Crop insurance records", "about": "Hail storm in Wichita", "stance": "refutes"}])
+    post(live_graph, "acct:di", "Elsewhere", minutes=4, country="DE", issues=climate,
+         evidence=[{"name": "Crop insurance records", "about": "Climate change", "stance": "supports"}])
+    rows = graph_places.evidence_post_places("hail storm in wichita")
+    assert len(rows) == 3 and {row["country"] for row in rows} == {"US"}
+    assert places.agreed_place(rows) == {"country": "US", "area": "Wichita"}
+    assert graph_places.evidence_post_places("no such evidence") == []

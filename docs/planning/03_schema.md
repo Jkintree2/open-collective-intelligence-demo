@@ -1453,6 +1453,26 @@ LIMIT $limit
 
 **The agreement rule** (`places.agreed_place`, no I/O). A place is offered only when both hold: the placed posts all name the same country, and the placed posts are more than half of all the posts Q72 returned. The town or area goes with the country only when every placed post has the same `place_area_key` (none of them null), spelled as the newest of them spells it; otherwise the country alone. So an issue like Climate change, with one post of twenty placed at a hail storm, offers nothing, and an issue like Blu City Condominiums, placed in St. Louis each time, offers St. Louis, United States.
 
+### Q73. The places of a piece of evidence's posts
+
+> **Added 19 December 2026 (John: "Future statements about that evidence could have the location prefilled").** The plan named this Q61, taken since 14 November; so Q73. Read only with `PLACE_PREFILL_ENABLED`, by `GET /api/place/suggest`, for evidence the database already holds: a row's link is looked up in `graph.candidates().evidence_links` (by `payload.link_key`), else its name's key must be one of `candidates().evidence`; new evidence is not read.
+
+Every post with a `SUBMIT` to the evidence, and every post whose own evidence `SUPPORTS` or `REFUTES` it from the same post, in Q72's row shape; the same agreement rule decides. All pieces of evidence with an agreed place must agree, as issues must; evidence that gives a place beats the issues.
+
+```cypher
+// Q73. $key: the evidence key; $limit: 500.
+MATCH (e:Evidence {key: $key})
+WITH [(:Person)-[s:SUBMIT]->(e) | s.post_id]
+   + [(:Person)-[s:SUBMIT]->(:Evidence)-[r:SUPPORTS|REFUTES]->(e) WHERE r.post_id = s.post_id | s.post_id] AS ids
+UNWIND ids AS id
+WITH DISTINCT id
+MATCH (post:Post {id: id})
+RETURN post.place_country AS country, post.place_area AS area, post.place_area_key AS area_key,
+       post.created_at AS created_at
+ORDER BY created_at DESC
+LIMIT $limit
+```
+
 ### Q45. The most opposed solutions record-wide
 
 For Ask the record, record scope only, read on every question on the whole record, so a question about opposition reads them even when its words find other issues. The same columns as Q40; only solutions with at least one opposing stance; `$limit` 5. Called "Q42, second form" in `app/graph_ask.py`.

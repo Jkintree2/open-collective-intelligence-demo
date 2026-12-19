@@ -1,5 +1,6 @@
 """Places in the record (03_schema.md, Phase 3, Q43 and Q44): issues near a place, the Near filter's prefill,
-and the places of a page of posts; since 19 December 2026 also Q72, the places of the posts behind an issue, for
+and the places of a page of posts; since 19 December 2026 also Q72 and Q73, the places of the posts behind an issue
+or a piece of evidence, for
 the Place row filled in for the writer. Read only; the place properties are written with the post."""
 
 from typing import Any
@@ -67,7 +68,22 @@ RETURN post.place_country AS country, post.place_area AS area, post.place_area_k
 ORDER BY created_at DESC
 LIMIT $limit
 """
-# The newest posts Q72 reads; far above a test group's issue.
+# Q73. The same for a piece of evidence: every post with a SUBMIT to it, and every post whose own evidence
+# SUPPORTS or REFUTES it, from the same post (John, 19 December 2026: "Future statements about that evidence
+# could have the location prefilled").
+EVIDENCE_POST_PLACES = """
+MATCH (e:Evidence {key: $key})
+WITH [(:Person)-[s:SUBMIT]->(e) | s.post_id]
+   + [(:Person)-[s:SUBMIT]->(:Evidence)-[r:SUPPORTS|REFUTES]->(e) WHERE r.post_id = s.post_id | s.post_id] AS ids
+UNWIND ids AS id
+WITH DISTINCT id
+MATCH (post:Post {id: id})
+RETURN post.place_country AS country, post.place_area AS area, post.place_area_key AS area_key,
+       post.created_at AS created_at
+ORDER BY created_at DESC
+LIMIT $limit
+"""
+# The newest posts Q72 and Q73 read; far above a test group's issue or evidence.
 PREFILL_POSTS = 500
 
 
@@ -90,3 +106,8 @@ def post_places(post_ids: list[str]) -> dict[str, dict[str, Any]]:
 def issue_post_places(key: str) -> list[dict[str, Any]]:
     """One row per post tied to the issue (Q72), in places.agreed_place()'s shape."""
     return _read(ISSUE_POST_PLACES, key=key, limit=PREFILL_POSTS) if key else []
+
+
+def evidence_post_places(key: str) -> list[dict[str, Any]]:
+    """One row per post tied to the piece of evidence (Q73), in places.agreed_place()'s shape."""
+    return _read(EVIDENCE_POST_PLACES, key=key, limit=PREFILL_POSTS) if key else []

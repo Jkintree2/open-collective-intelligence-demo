@@ -300,3 +300,25 @@ test('with the reading switch off a suggested place is ignored', async () => {
   only.get('anonymous').checked = true; await only.get('anonymous').emit('change');
   assert.deepEqual([only.country.value, only.area.value], ['US', '']);
 });
+
+// Phase C: earlier statements about the same evidence, asked for with the issues; the server says which gave it.
+test('the evidence rows\' names and links go with the issue names, and the evidence\'s place shows', async () => {
+  const p = await page({}, PREFILL);
+  await read(p, [{name: 'Climate change'}], {evidence: [{name: 'Hail storm in Wichita', url: 'https://example.org/hail',
+    stance: 'supports', about: 'Climate change'}]});
+  const asked = suggestions(p);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, '/api/place/suggest?issue=Climate+change&evidence=Hail+storm+in+Wichita&link=https%3A%2F%2Fexample.org%2Fhail');
+  asked[0].resolve({place: {country: 'US', area: 'Wichita'}, source: 'evidence'}); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['US', 'Wichita']);
+  assert.equal(line(p).textContent, 'Filled in from earlier statements about this evidence. Change it if this statement is about somewhere else.');
+});
+
+test('the statement\'s own place beats the evidence\'s', async () => {
+  const p = await page({}, BOTH);
+  await read(p, [{name: 'Climate change'}], {...AUSTIN, evidence: [{name: 'Hail storm in Wichita', url: null,
+    stance: 'supports', about: 'Climate change'}]});
+  suggestions(p)[0].resolve({place: {country: 'US', area: 'Wichita'}, source: 'evidence'}); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['US', 'Austin']);
+  assert.equal(line(p).textContent, FROM_STATEMENT);
+});

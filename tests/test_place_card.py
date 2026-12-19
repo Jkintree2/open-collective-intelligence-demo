@@ -391,3 +391,53 @@ def test_a_reading_that_found_nothing_suggests_no_place(reading_on, switch):
                "place": {"country": "US"}}
     assert "place_suggested" not in reading_on.read(nothing)["payload"]
     assert "place_suggested" not in reading_on.read({**nothing, "language_ok": False})["payload"]
+
+
+# Phase C: the place earlier statements about a piece of evidence agree on (Q73). Evidence beats issues.
+@pytest.fixture
+def evidence_on(prefill_on, monkeypatch):
+    evidence = {"hail storm in wichita": _rows("US", "Wichita", 3), "crop records": _rows(None, n=2),
+                "flood gauge": _rows("DE", "Hamburg", 2), "storm photos": _rows("US", "Wichita", 1)}
+    asked = []
+    monkeypatch.setattr("app.graph_places.evidence_post_places", lambda key: asked.append(key) or evidence.get(key, []))
+    known = Candidates(evidence={"hail storm in wichita": "Hail storm in Wichita", "crop records": "Crop records",
+                                 "flood gauge": "Flood gauge", "storm photos": "Storm photos"},
+                       evidence_links={"example.org/hail": "hail storm in wichita"})
+    monkeypatch.setattr(prefill_on.main.graph, "candidates", lambda: known)
+    prefill_on.evidence_asked = asked
+    return prefill_on
+
+
+def test_evidence_that_agrees_beats_an_issue_that_agrees_elsewhere(evidence_on):
+    assert suggest(evidence_on, "issue=Blu+City+Condominiums&evidence=Hail+storm+in+Wichita").json() == {
+        "place": {"country": "US", "area": "Wichita"}, "source": "evidence"}
+    # Evidence with no agreed place leaves the issue's.
+    assert suggest(evidence_on, "issue=Blu+City+Condominiums&evidence=Crop+records").json() == {
+        "place": {"country": "US", "area": "St. Louis"}, "source": "issue"}
+    # Two pieces of evidence must agree as issues must.
+    assert suggest(evidence_on, "issue=Blu+City+Condominiums&evidence=Hail+storm+in+Wichita&evidence=Flood+gauge"
+                   ).json() == {"place": {"country": "US", "area": "St. Louis"}, "source": "issue"}
+    assert suggest(evidence_on, "evidence=Hail+storm+in+Wichita&evidence=Storm+photos").json()["source"] == "evidence"
+
+
+def test_new_evidence_is_ignored_and_a_known_link_finds_its_evidence(evidence_on):
+    assert suggest(evidence_on, "evidence=A+new+report").json() == {"place": None, "source": None}
+    assert evidence_on.evidence_asked == []
+    # The link already in the database finds its evidence whatever name was typed.
+    assert suggest(evidence_on, "evidence=Some+other+name&link=https%3A%2F%2Fwww.example.org%2Fhail%2F").json() == {
+        "place": {"country": "US", "area": "Wichita"}, "source": "evidence"}
+    assert evidence_on.evidence_asked == ["hail storm in wichita"]
+    assert suggest(evidence_on, "link=https%3A%2F%2Fexample.org%2Fnew").json() == {"place": None, "source": None}
+
+
+def test_at_most_five_evidence_names_and_five_links_are_read(evidence_on):
+    query = "&".join(["evidence=Crop+records"] * 5 + ["evidence=Hail+storm+in+Wichita"])
+    assert suggest(evidence_on, query).json() == {"place": None, "source": None}
+    query = "&".join(["link=https%3A%2F%2Fexample.org%2Fnew"] * 5 + ["link=https%3A%2F%2Fexample.org%2Fhail"])
+    assert suggest(evidence_on, query).json() == {"place": None, "source": None}
+    assert "hail storm in wichita" not in evidence_on.evidence_asked
+
+
+def test_no_evidence_asked_reads_no_names(prefill_on, monkeypatch):
+    monkeypatch.setattr(prefill_on.main.graph, "candidates", lambda: pytest.fail("no evidence, no names read"))
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums").json()["source"] == "issue"

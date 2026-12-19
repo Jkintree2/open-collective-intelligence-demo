@@ -59,13 +59,16 @@
       for (const control of [country, area]) control.addEventListener(name, () => { chosen = {}; from.hidden = true; show(); changed(); });
     }
     find('anonymous')?.addEventListener('change', () => { start(); show(); });
-    // Earlier statements on the issues (and, from phase C, the evidence) the form names; a late or failed answer
-    // changes nothing.
+    // Earlier statements on the issues and the evidence the form names (the evidence by its link too); the server
+    // says which gave the place. A late or failed answer changes nothing.
+    const values = (rows, field, most) => rows.map(item => item[field]?.value.trim()).filter(Boolean).slice(0, most);
     async function suggest() {
       if (!settings?.prefill || chosen || isEditing()) return;
-      const names = state.groups.issues.map(item => item.name.value.trim()).filter(Boolean).slice(0, 3);
-      if (!names.length) return;
-      const asked = turn, query = new URLSearchParams(names.map(name => ['issue', name]));
+      const pairs = [...values(state.groups.issues, 'name', 3).map(name => ['issue', name]),
+        ...values(state.groups.evidence, 'name', 5).map(name => ['evidence', name]),
+        ...values(state.groups.evidence, 'url', 5).map(url => ['link', url])];
+      if (!pairs.length) return;
+      const asked = turn, query = new URLSearchParams(pairs);
       try {
         const answer = await request(`/api/place/suggest?${query}`);
         if (asked === turn && answer?.place && answer.source) offer(answer.source, answer.place);

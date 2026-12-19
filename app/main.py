@@ -25,7 +25,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import graph, extract as reading
 from app.extract import CardPayload, resolve_payload
-from app.payload import PlaceItem, place_needs_country, resolve_place
+from app.payload import PlaceItem, link_key, place_needs_country, resolve_place
 from app.auth import (
     GATE_COOKIE,
     GATE_SECONDS,
@@ -670,19 +670,32 @@ def place_choices() -> Response:
     return JSONResponse(answer)
 
 
-SUGGEST_ISSUES = 3
+SUGGEST_ISSUES, SUGGEST_EVIDENCE = 3, 5
 
 
 @app.get("/api/place/suggest", dependencies=[Depends(require_access)])
-def place_suggestion(issue: list[str] = Query(default=[])) -> Response:
+def place_suggestion(issue: list[str] = Query(default=[]), evidence: list[str] = Query(default=[]),
+                     link: list[str] = Query(default=[])) -> Response:
     """The place earlier statements agree on, for a new statement's Place row (PLACE_PREFILL_ENABLED; John,
-    19 December 2026): each issue named on the form gives the place its posts agree on (Q72,
-    places.agreed_place), and the answer is the one place every issue with a place agrees on."""
+    19 December 2026). Each issue named on the form gives the place its posts agree on (Q72, places.agreed_place),
+    and so does each piece of evidence already in the database, found by its link or its name (Q73); the answer is
+    the one place every piece of evidence with a place agrees on, else the one every issue agrees on."""
     if not settings.place_prefill_enabled:
         return JSONResponse({"message": "Not found"}, status_code=404)
-    keys = [key for name in issue[:SUGGEST_ISSUES] if (key := make_key(name[:300]))]
-    found = places.one_place([places.agreed_place(graph_places.issue_post_places(key)) for key in dict.fromkeys(keys)])
-    return JSONResponse({"place": found, "source": "issue" if found else None})
+    found, source = None, None
+    if evidence or link:
+        known = graph.candidates()
+        keys = [known.evidence_links.get(link_key(url[:300])) for url in link[:SUGGEST_EVIDENCE]]
+        keys += [key for name in evidence[:SUGGEST_EVIDENCE] if (key := make_key(name[:300])) in known.evidence]
+        keys = [key for key in dict.fromkeys(keys) if key]
+        found = places.one_place([places.agreed_place(graph_places.evidence_post_places(key)) for key in keys])
+        source = "evidence" if found else None
+    if found is None:
+        keys = [key for name in issue[:SUGGEST_ISSUES] if (key := make_key(name[:300]))]
+        found = places.one_place([places.agreed_place(graph_places.issue_post_places(key))
+                                  for key in dict.fromkeys(keys)])
+        source = "issue" if found else None
+    return JSONResponse({"place": found, "source": source})
 
 
 @app.post("/api/extract", dependencies=[Depends(require_access), Depends(require_same_origin)])

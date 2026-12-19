@@ -1141,6 +1141,10 @@ When the place is already known, the row fills itself in for a new statement and
 
 > Filled in from earlier statements about this issue. Change it if this statement is about somewhere else.
 
+From earlier statements about the same evidence (`PLACE_PREFILL_ENABLED`; 03_schema.md, Q73), which beats the issue's:
+
+> Filled in from earlier statements about this evidence. Change it if this statement is about somewhere else.
+
 Read from the statement itself (`PLACE_READING_ENABLED`; 05_extraction.md, "A place read from the statement"):
 
 > Read from your statement. Change it if it is wrong.
