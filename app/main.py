@@ -660,7 +660,29 @@ def place_choices() -> Response:
     (John, 9 November 2026), so the account is not read."""
     if not settings.places_enabled:
         return JSONResponse({"message": "Not found"}, status_code=404)
-    return JSONResponse({"not_one_place": places.NOT_ONE_PLACE, "choices": places.choices()})
+    answer = {"not_one_place": places.NOT_ONE_PLACE, "choices": places.choices()}
+    # The Place row filled in for the writer (John, 19 December 2026): named only when on, so with both switches
+    # unset the answer is as it was.
+    if settings.place_prefill_enabled:
+        answer["prefill"] = True
+    if settings.place_reading_enabled:
+        answer["reading"] = True
+    return JSONResponse(answer)
+
+
+SUGGEST_ISSUES = 3
+
+
+@app.get("/api/place/suggest", dependencies=[Depends(require_access)])
+def place_suggestion(issue: list[str] = Query(default=[])) -> Response:
+    """The place earlier statements agree on, for a new statement's Place row (PLACE_PREFILL_ENABLED; John,
+    19 December 2026): each issue named on the form gives the place its posts agree on (Q72,
+    places.agreed_place), and the answer is the one place every issue with a place agrees on."""
+    if not settings.place_prefill_enabled:
+        return JSONResponse({"message": "Not found"}, status_code=404)
+    keys = [key for name in issue[:SUGGEST_ISSUES] if (key := make_key(name[:300]))]
+    found = places.one_place([places.agreed_place(graph_places.issue_post_places(key)) for key in dict.fromkeys(keys)])
+    return JSONResponse({"place": found, "source": "issue" if found else None})
 
 
 @app.post("/api/extract", dependencies=[Depends(require_access), Depends(require_same_origin)])

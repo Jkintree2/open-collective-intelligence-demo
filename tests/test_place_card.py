@@ -256,3 +256,82 @@ def test_the_question_indexes_are_made_only_with_the_ask_switch(monkeypatch):
             pass
     asyncio.run(start(False)); asyncio.run(start(True))
     assert asked == [False, True]
+
+
+# The Place row filled in for the writer (John, 19 December 2026, "Location"), phase A: the place earlier statements
+# on the same issue agree on (Q72 and places.agreed_place), offered through GET /api/place/suggest.
+def _rows(country, area=None, n=1):
+    return [{"country": country, "area": area, "area_key": area and area.lower().replace(".", ""),
+             "created_at": NOW} for _ in range(n)]
+
+
+@pytest.fixture
+def prefill_on(places_on, switch, monkeypatch):
+    issues = {"blu city condominiums": _rows("US", "St. Louis", 3), "st louis transit": _rows("US", "St. Louis", 2),
+              "hamburg harbour": _rows("DE", "Hamburg", 2), "climate change": _rows("US", "Austin") + _rows(None, n=19),
+              "missouri roads": _rows("US", "Kansas City") + _rows("US")}
+    asked = []
+    monkeypatch.setattr("app.graph_places.issue_post_places", lambda key: asked.append(key) or issues.get(key, []))
+    switch(places_enabled=True, place_prefill_enabled=True)
+    places_on.asked = asked
+    return places_on
+
+
+def suggest(app, query):
+    return app.client.get("/api/place/suggest?" + query)
+
+
+def test_the_place_list_says_which_fillings_are_on_only_when_they_are(places_on, switch):
+    # Switched off, the list's answer is as it was before, byte for byte.
+    assert set(places_on.client.get("/api/place").json()) == {"not_one_place", "choices"}
+    switch(places_enabled=True, place_prefill_enabled=True)
+    answer = places_on.client.get("/api/place").json()
+    assert answer["prefill"] is True and "reading" not in answer
+    switch(places_enabled=True, place_prefill_enabled=False, place_reading_enabled=True)
+    answer = places_on.client.get("/api/place").json()
+    assert answer["reading"] is True and "prefill" not in answer
+
+
+def test_the_suggestion_is_not_there_with_the_switch_off(places_on):
+    assert suggest(places_on, "issue=Blu+City+Condominiums").status_code == 404
+
+
+def test_one_issue_with_an_agreed_place_gives_it(prefill_on):
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums").json() == {
+        "place": {"country": "US", "area": "St. Louis"}, "source": "issue"}
+    assert prefill_on.asked == ["blu city condominiums"]
+
+
+def test_an_unknown_or_empty_issue_or_one_place_among_many_gives_nothing(prefill_on):
+    for query in ("issue=No+such+issue", "issue=", "", "issue=Climate+change", "issue=%20%20"):
+        assert suggest(prefill_on, query).json() == {"place": None, "source": None}, query
+
+
+def test_two_issues_must_agree(prefill_on):
+    # Two issues placed in different places: nothing from issues.
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums&issue=Hamburg+harbour").json() == {
+        "place": None, "source": None}
+    # One with no place leaves the other's.
+    assert suggest(prefill_on, "issue=Climate+change&issue=Hamburg+harbour").json() == {
+        "place": {"country": "DE", "area": "Hamburg"}, "source": "issue"}
+    # Two that agree, written two ways.
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums&issue=St+Louis+transit").json()["place"] == {
+        "country": "US", "area": "St. Louis"}
+    # The same country but not the same town is not the same place: nothing.
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums&issue=Missouri+roads").json()["place"] is None
+
+
+def test_at_most_three_issues_are_read_each_cut_to_300_characters(prefill_on):
+    query = "&".join(["issue=Climate+change"] * 3 + ["issue=Hamburg+harbour"])
+    assert suggest(prefill_on, query).json() == {"place": None, "source": None}
+    assert prefill_on.asked == ["climate change"]
+    prefill_on.asked.clear()
+    suggest(prefill_on, "issue=" + "a" * 400)
+    assert prefill_on.asked == ["a" * 300]
+
+
+def test_a_signed_out_request_is_refused_as_the_place_list_is(prefill_on):
+    prefill_on.client.cookies.clear()
+    refused, listed = suggest(prefill_on, "issue=Blu+City+Condominiums"), prefill_on.client.get("/api/place")
+    assert refused.status_code == listed.status_code != 200
+    assert prefill_on.asked == []

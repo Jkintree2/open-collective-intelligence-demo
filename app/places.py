@@ -150,3 +150,12 @@ def agreed_place(rows: list[dict[str, Any]]) -> dict[str, str | None] | None:
     newest = max(placed, key=lambda row: row["created_at"])
     area = newest.get("area") if len(keys) == 1 and None not in keys else None
     return {"country": placed[0]["country"], "area": area}
+
+
+def one_place(found: list[dict[str, str | None] | None]) -> dict[str, str | None] | None:
+    """The place every issue (or piece of evidence) with a place agrees on, country and town compared as
+    area_key() compares them; None when none has a place or two differ."""
+    placed = [place for place in found if place]
+    if not placed or len({(place["country"], area_key(place["area"])) for place in placed}) != 1:
+        return None
+    return placed[0]
