@@ -1429,6 +1429,30 @@ RETURN post.id AS id, post.place_country AS country, post.place_area AS area
 
 Python turns the code into the country's name from `app/places.py`: "In St. Louis, United States", or "In Germany" with no area.
 
+### Q72. The places of an issue's posts
+
+> **Added 19 December 2026 (John, "Location").** The plan named this Q60; Q60 and Q61 were already taken by kept questions (v0.3), so it is Q72, after the door's Q67 to Q71. Read only with `PLACE_PREFILL_ENABLED` (which needs `PLACES_ENABLED`), by `GET /api/place/suggest` when the form opens for a new statement. Nothing new is stored.
+
+The place of every post tied to the issue, placed or not, newest first: a `CLAIM` to the issue, a `SUBMIT` to evidence whose `SUPPORTS` or `REFUTES` from the same post points at it, or a `PROPOSE` to a solution the issue `HAVE_PROPOSED` for that post (the merged edge keeps the first post as `post_id` and the latest other as `last_post_id`). `CLAIM`, `SUBMIT` and `PROPOSE` are written once per post, so `post_id` on them names the post. A post that only takes a stance is not one of them.
+
+```cypher
+// Q72. $key: the issue key; $limit: 500 (graph_places.PREFILL_POSTS).
+MATCH (i:Issue {key: $key})
+WITH [(:Person)-[c:CLAIM]->(i) | c.post_id]
+   + [(:Person)-[s:SUBMIT]->(:Evidence)-[r:SUPPORTS|REFUTES]->(i) WHERE r.post_id = s.post_id | s.post_id]
+   + [(:Person)-[p:PROPOSE]->(:Solution)<-[h:HAVE_PROPOSED]-(i)
+      WHERE p.post_id IN [h.post_id, h.last_post_id] | p.post_id] AS ids
+UNWIND ids AS id
+WITH DISTINCT id
+MATCH (post:Post {id: id})
+RETURN post.place_country AS country, post.place_area AS area, post.place_area_key AS area_key,
+       post.created_at AS created_at
+ORDER BY created_at DESC
+LIMIT $limit
+```
+
+**The agreement rule** (`places.agreed_place`, no I/O). A place is offered only when both hold: the placed posts all name the same country, and the placed posts are more than half of all the posts Q72 returned. The town or area goes with the country only when every placed post has the same `place_area_key` (none of them null), spelled as the newest of them spells it; otherwise the country alone. So an issue like Climate change, with one post of twenty placed at a hail storm, offers nothing, and an issue like Blu City Condominiums, placed in St. Louis each time, offers St. Louis, United States.
+
 ### Q45. The most opposed solutions record-wide
 
 For Ask the record, record scope only, read on every question on the whole record, so a question about opposition reads them even when its words find other issues. The same columns as Q40; only solutions with at least one opposing stance; `$limit` 5. Called "Q42, second form" in `app/graph_ask.py`.

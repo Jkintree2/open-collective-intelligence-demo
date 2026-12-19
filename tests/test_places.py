@@ -1,8 +1,11 @@
 """Phase 3: the country list, country_code() and a town or area (app/places.py). No I/O."""
 
+from datetime import datetime, timezone
+
 import pytest
 
 from app import places
+from app.places import agreed_place
 
 
 def test_every_iso_country_once_with_a_two_letter_code():
@@ -66,3 +69,30 @@ def test_the_line_under_a_post():
     assert places.place_text(None, None) is None
     assert places.place_text(None, "St. Louis") is None
     assert places.place_text("ZZ", "Somewhere") is None
+
+
+def test_agreed_place():
+    # The Place row filled in (John, 19 December 2026): a place is offered only when the placed posts all name one
+    # country and are more than half of all the posts; the town only when every placed post has the same one.
+    at = lambda day: datetime(2026, 12, day, tzinfo=timezone.utc)
+    us = lambda day, area="St. Louis", key="st louis": {"country": "US", "area": area, "area_key": key, "created_at": at(day)}
+    none = lambda day: {"country": None, "area": None, "area_key": None, "created_at": at(day)}
+    assert agreed_place([]) is None
+    assert agreed_place([none(1), none(2)]) is None
+    assert agreed_place([us(1), us(2), us(3)]) == {"country": "US", "area": "St. Louis"}
+    # the newest spelling of the same town
+    assert agreed_place([us(1, "st louis"), us(2, "St. Louis")]) == {"country": "US", "area": "St. Louis"}
+    assert agreed_place([us(2, "St. Louis"), us(1, "st louis")]) == {"country": "US", "area": "St. Louis"}
+    # one placed post among many: not more than half
+    assert agreed_place([us(1)] + [none(d) for d in range(2, 21)]) is None
+    # exactly half is not more than half
+    assert agreed_place([us(1), none(2)]) is None
+    # two of three placed and agreeing
+    assert agreed_place([us(1), us(2), none(3)]) == {"country": "US", "area": "St. Louis"}
+    # same country, different towns, or one with no town: the country alone
+    assert agreed_place([us(1), us(2, "Kansas City", "kansas city")]) == {"country": "US", "area": None}
+    assert agreed_place([us(1), us(2, None, None)]) == {"country": "US", "area": None}
+    # a town with no key of its own matches nothing
+    assert agreed_place([us(1, "Y", None), us(2, "Y", None)]) == {"country": "US", "area": None}
+    # different countries: nothing
+    assert agreed_place([us(1), {**us(2), "country": "DE"}]) is None
