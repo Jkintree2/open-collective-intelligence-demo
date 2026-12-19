@@ -1141,6 +1141,10 @@ When the place is already known, the row fills itself in for a new statement and
 
 > Filled in from earlier statements about this issue. Change it if this statement is about somewhere else.
 
+Read from the statement itself (`PLACE_READING_ENABLED`; 05_extraction.md, "A place read from the statement"):
+
+> Read from your statement. Change it if it is wrong.
+
 Rules (not client facing):
 
 * Earlier statements means anyone's. A place is offered from an issue only when the placed statements behind it all name one country and are more than half of all its statements (03_schema.md, Q72); the town comes too only when they all name the same one. With more than one issue on the form, they must agree, or nothing is offered.

@@ -781,3 +781,27 @@ John asked "Who am I?" and "When I ask, who am I? You should be able to answer w
 **Left out on purpose.** General conversation that has nothing to do with the database ("What time is it?", general knowledge) still gets the empty line. A question about the asker that these rules do not recognise goes to the language model, which is not told who is asking.
 
 **Tests.** `tests/test_ask_own.py` (the rules, question by question, with the statements and why-questions that must not match; every answer from stubbed rows; the copy), `tests/test_ask_own_routes.py` (no key, no count, never kept, no id or email in the reply, another member gets their own, the passphrase site, a tally kept, the page without JavaScript), `tests/test_live_ask_own.py` (Q62 to Q66 and the answers on the fixture record), and `tests/test_ask.cjs` (the order of a visit's answers, an issue source, a personal answer not listed).
+
+## A place read from the statement (added 19 December 2026)
+
+John's emails of 19 December 2026 ("Location"): a statement that gives evidence for a specific place, such as an unprecedented hail storm, may have the place filled in "by the prototype or by the person". Behind `PLACE_READING_ENABLED` (which needs `PLACES_ENABLED`); unset, the reading prompt is byte for byte as before (`tests/test_principles.py`) and nothing below happens.
+
+**No extra call.** The reading the site already makes is asked for one more field: `extract.system_prompt(place=True)` is `SYSTEM_PROMPT` followed by `PLACE_RULE`, so the prompt's opening, which the follow-up call shares for DeepSeek's prefix cache, is unchanged. Guests on Home never get the rule (their form has no Place row).
+
+**The rule** (`extract.PLACE_RULE`, as built):
+
+```
+Also return "place". When the statement itself says where the thing it describes is or happened,
+return {"country": the country's English name, "area": the town or area, or null}. Return a town
+only with its country, and only when the statement makes the country certain. Return "place": null
+when the statement is about the world, about more than one country, or names no place; when a
+place appears only in the writer's description of themselves or in the name of an organisation,
+a law or a document; and whenever you are unsure. Never take a place from the writer's name, the
+language, or the candidate names.
+```
+
+**Contract.** The reply's top level `"place"` is read by `extract.reading_place()` into `Extraction.place`, a `PlaceItem`, never onto `CardPayload` (the card's `place` is the writer's choice). Anything that is not an object (null, a string, a number, a list) is no place, and nothing about it raises. `main.reading_body` resolves it as the Place row's own value is resolved (`payload.resolve_place`: the country by name or alias, the area cut to 80 characters and kept only with a country) and, when the reading found something and a country came out, adds `payload.place_suggested = {"country": "US", "area": "Austin" | null}`. With the switch off, a reading that found nothing, or no country, the key is absent.
+
+**Where it goes.** `place.js` offers it to the Place row as the statement's own place, below the writer's own choice and the place of a post being edited, above the evidence's and the issue's places (04_interface.md, "A place filled in for you"). Post sends what the row shows. **The language model never writes a place to the database.**
+
+**Cases** 35 to 40 in `tests/extraction_cases.json` carry a `place` check (`scripts/case_checks.py`), run with the rule on: a hail storm in a named town and country, a condominium in "St. Louis, Missouri", a global carbon tax (null), "As an American I think..." (null), "Springfield" with no country (null), a law in Germany (DE, no town). A run made without the rule skips the check.
