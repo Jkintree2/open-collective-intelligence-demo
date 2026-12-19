@@ -134,3 +134,127 @@ test('a page where the row cannot be placed keeps a working card, with no row an
     assert.equal('place' in body, false);
   } finally { Element.prototype.after = after; }
 });
+
+// The Place row filled in for the writer (John, 19 December 2026, "Location"), phase A: from earlier statements
+// on the same issue (PLACE_PREFILL_ENABLED). The writer's choice always wins; an anonymous statement gets the country
+// only; an edited post keeps its own place.
+const PREFILL = {...PLACES, prefill: true};
+const FROM_ISSUE = 'Filled in from earlier statements about this issue. Change it if this statement is about somewhere else.';
+const BLU = {place: {country: 'US', area: 'St. Louis'}, source: 'issue'};
+const suggestions = p => p.requests.filter(r => r.url.startsWith('/api/place/suggest'));
+
+async function read(p, issues = [{name: 'Blu City Condominiums'}], extra = {}) {
+  await p.type('The lifts at Blu City are broken again'); await p.get('compose').emit('submit');
+  p.requests.filter(r => r.url === '/api/extract').at(-1).resolve({payload: {found: true, language_ok: true,
+    issues, solutions: [], evidence: [], ...extra}, source: 'model', extraction_raw: '{}', model: 'reader', latency_ms: 5});
+  await p.flush();
+}
+const line = p => p.row.children[6];
+// What the card would send now, without opening it again (sent() reopens the form, which starts it afresh).
+async function shown(p) {
+  await p.runTimer(200);
+  return JSON.parse(p.requests.filter(r => r.url === '/api/preview').at(-1).options.body);
+}
+
+test('with the filling off no suggestion is asked for, the row starts empty and has no extra line', async () => {
+  const p = await page();
+  await read(p);
+  assert.equal(suggestions(p).length, 0);
+  assert.equal(p.country.value, '');
+  assert.equal(p.row.children.length, 6);
+});
+
+test('an issue whose earlier statements agree fills in the row, says so, and Post sends it', async () => {
+  const p = await page({}, PREFILL);
+  await read(p);
+  const asked = suggestions(p);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, '/api/place/suggest?issue=Blu+City+Condominiums');
+  assert.equal(line(p).hidden, true);
+  asked[0].resolve(BLU); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['US', 'St. Louis']);
+  assert.equal(line(p).hidden, false);
+  assert.equal(line(p).textContent, FROM_ISSUE);
+  assert.equal(line(p).className, 'place-note');
+  assert.deepEqual((await shown(p)).place, {country: 'US', area: 'St. Louis'});
+});
+
+test('the writer picking a place before the answer arrives keeps it, with no line', async () => {
+  const p = await page({}, PREFILL);
+  await read(p);
+  p.country.value = 'DE'; await p.country.emit('change');
+  suggestions(p)[0].resolve(BLU); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['DE', '']);
+  assert.equal(line(p).hidden, true);
+});
+
+test('changing a filled in place removes the line and keeps the change', async () => {
+  const p = await page({}, PREFILL);
+  await read(p); suggestions(p)[0].resolve(BLU); await p.flush();
+  p.area.value = 'Clayton'; await p.area.emit('input');
+  assert.equal(line(p).hidden, true);
+  assert.deepEqual((await shown(p)).place, {country: 'US', area: 'Clayton'});
+});
+
+test('an anonymous statement gets the country only, and the town comes back with the name', async () => {
+  const p = await page({}, PREFILL);
+  p.get('anonymous').checked = true; await p.get('anonymous').emit('change');
+  await read(p); suggestions(p)[0].resolve(BLU); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['US', '']);
+  assert.equal(p.note.hidden, false);
+  p.get('anonymous').checked = false; await p.get('anonymous').emit('change');
+  assert.deepEqual([p.country.value, p.area.value], ['US', 'St. Louis']);
+  // Ticked after the town was filled in: the town goes, the country stays.
+  p.get('anonymous').checked = true; await p.get('anonymous').emit('change');
+  assert.deepEqual([p.country.value, p.area.value], ['US', '']);
+  assert.deepEqual((await shown(p)).place, {country: 'US', area: null});
+});
+
+test('an edited post keeps its own place and asks for no suggestion', async () => {
+  const editing = {id: 'post-1', text: 'Lifts', anonymous: false, card: {issues: [{name: 'Blu City Condominiums'}],
+    solutions: [], evidence: []}, place: {country: 'DE', area: 'Hamburg'}};
+  const p = await page({editing}, PREFILL);
+  p.load('edit_post.js'); await p.flush(); await p.runTimer(50);
+  assert.equal(p.get('issue-rows').children.length, 1);
+  assert.equal(suggestions(p).length, 0);
+  assert.deepEqual([p.country.value, p.area.value], ['DE', 'Hamburg']);
+  const none = await page({editing: {...editing, place: {country: null, area: null}}}, PREFILL);
+  none.load('edit_post.js'); await none.flush(); await none.runTimer(50);
+  assert.equal(suggestions(none).length, 0);
+  assert.equal(none.country.value, '');
+});
+
+test('after a post the next statement starts empty', async () => {
+  const p = await page({}, PREFILL);
+  await read(p); suggestions(p)[0].resolve(BLU); await p.flush();
+  await p.runTimer(200);
+  p.requests.filter(r => r.url === '/api/preview').at(-1).resolve({sentences: ['x'], valid: true, dropped: [], corrected: []});
+  await p.flush();
+  const clicking = p.get('post').emit('click'); await p.flush();
+  const posted = p.requests.at(-1);
+  assert.deepEqual(JSON.parse(posted.options.body).place, {country: 'US', area: 'St. Louis'});
+  posted.resolve({id: 'p1'}); await clicking; await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['', '']);
+  assert.equal(line(p).hidden, true);
+  // A card opened by hand with no issue named asks for nothing.
+  await p.type('A second statement'); await p.get('stop').emit('click'); await p.flush();
+  assert.equal(suggestions(p).length, 1);
+  assert.deepEqual([p.country.value, p.area.value], ['', '']);
+});
+
+test('a failed or late answer changes nothing', async () => {
+  const p = await page({}, PREFILL);
+  await read(p);
+  suggestions(p)[0].fail(500, {message: 'Something went wrong'}); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['', '']);
+  assert.equal(line(p).hidden, true);
+  // An answer for a form opened before this one is not applied.
+  await read(p, [{name: 'Hamburg harbour'}]);
+  const late = suggestions(p)[1];
+  await read(p, [{name: 'Climate change'}]);
+  late.resolve({place: {country: 'DE', area: 'Hamburg'}, source: 'issue'}); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['', '']);
+  // A country the list does not hold, or an answer with no place, fills nothing in.
+  suggestions(p)[2].resolve({place: {country: 'XX', area: 'Nowhere'}, source: 'issue'}); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['', '']);
+});
