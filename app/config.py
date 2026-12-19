@@ -75,6 +75,11 @@ class Settings:
     follow_ups_enabled: bool = False
     places_enabled: bool = False
     about_enabled: bool = False
+    # The Place row filled in for the writer (John, 19 December 2026, "Location"), each off unless set and never
+    # on without PLACES_ENABLED: from earlier statements on the same issue or evidence (PLACE_PREFILL_ENABLED),
+    # and from what the reading finds in the statement itself (PLACE_READING_ENABLED).
+    place_prefill_enabled: bool = False
+    place_reading_enabled: bool = False
     # v0.3, one box for Write and Ask on the Home page: "off" (the default) leaves every page as it was, "preview"
     # shows it only to the members whose emails are in HOME_PREVIEW, "on" to every signed-in member.
     home_enabled: str = "off"
@@ -157,6 +162,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     if accounts_enabled and not _site_url_ok(site_url, (env.get("APP_ENV") or "production") == "local"):
         raise SystemExit("SITE_URL must start with https://")
     guest_view_enabled = _on(env, "GUEST_VIEW_ENABLED") and accounts_enabled
+    places_enabled = _on(env, "PLACES_ENABLED")
     return Settings(
         demo_passphrase=env["DEMO_PASSPHRASE"],
         secret_key=env["SECRET_KEY"],
@@ -182,7 +188,9 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         email_change_enabled=(env.get("EMAIL_CHANGE_ENABLED") or "").strip().lower() in ("1", "true", "yes"),
         ask_enabled=_on(env, "ASK_ENABLED"),
         follow_ups_enabled=_on(env, "FOLLOW_UPS_ENABLED"),
-        places_enabled=_on(env, "PLACES_ENABLED"),
+        places_enabled=places_enabled,
+        place_prefill_enabled=_on(env, "PLACE_PREFILL_ENABLED") and places_enabled,
+        place_reading_enabled=_on(env, "PLACE_READING_ENABLED") and places_enabled,
         about_enabled=_on(env, "ABOUT_ENABLED"),
         home_enabled=_mode(env, "HOME_ENABLED"),
         home_preview=_emails(env, "HOME_PREVIEW"),
