@@ -302,13 +302,17 @@ The sign in page links to it (**About this site**), so someone without an invita
 
 ### Places and Near
 
-The form gains a **Place** row before Post: a list of countries, whose first choice is "Not about one place", and "Town or area, optional". The writer chooses the place. It is never read from the statement, and postal codes are never used. A statement under the writer's name starts with the account's country. An anonymous one starts empty, with a reminder that a town can tell others who wrote it. The place can be changed when the post is edited.
+The form gains a **Place** row before Post: a list of countries, whose first choice is "Not about one place", and "Town or area, optional". The writer chooses the place. It is never read from the statement, and postal codes are never used. Every new statement starts at "Not about one place", under the writer's name or anonymous. An anonymous one adds a reminder that a town can tell others who wrote it. The place can be changed when the post is edited.
 
 A post with a place says so under it, for example "In St. Louis, United States" or "In Germany", in the recent statements, on issue pages, in search and on My statements. On the Issues page, **Near** takes a country, a town or area if wanted, and **Show**. It lists the issues that have posts placed there: the same town or area when one is typed (St. Louis and st louis count as the same), otherwise the same country. There are no distances and no maps. Posts written before places were switched on have no place, so Near finds only newer posts at first.
 
 Places cost nothing on the language model.
 
 **After switching it on:** write a statement, choose a country and type a town, and post. Check that the post shows the town and country under it, and that **Near** on the Issues page, with that town, lists its issue.
+
+**Filling in the place for the writer** has its own switch, `PLACE_PREFILL_ENABLED`, and works only while `PLACES_ENABLED` is on. With it on, when the form opens for a new statement, the Place row fills itself in from earlier statements about the same issue, anyone's, and a line under it says so. The writer can change it, and Post sends whatever the row shows. A place is filled in only when more than half of the issue's statements have a place and all of those name the same country; the town comes too only when they all name the same town. So an issue like Blu City Condominiums, placed in St. Louis each time, fills in St. Louis, United States, while Climate change, with one statement in twenty placed at a hail storm, stays at "Not about one place". An anonymous statement gets the country only, never the town. A post being edited keeps its own place. It costs nothing on the language model.
+
+**After switching it on:** post three statements about one issue, each placed in the same town, then start a fourth about that issue. Check that the row fills in that town and country and says it was filled in from earlier statements about this issue.
 
 ### Follow-up questions
 
