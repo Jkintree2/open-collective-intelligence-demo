@@ -101,13 +101,14 @@ SYSTEM_PROMPT = "\n" + guiding_block() + "\n" + READING_RULES
 # the statement"): with PLACE_READING_ENABLED the reading may also name the place the statement is about. It goes
 # after the reading rules, so the prompt's opening, which follow-up questions share, is unchanged. The place is only
 # offered to the form; the writer confirms it, and nothing the reading says is stored as the place.
-PLACE_RULE = """Also return "place". When the statement itself says where the thing it describes is or happened,
-return {"country": the country's English name, "area": the town or area, or null}. Return a town
-only with its country, and only when the statement makes the country certain. Return "place": null
-when the statement is about the world, about more than one country, or names no place; when a
-place appears only in the writer's description of themselves or in the name of an organisation,
-a law or a document; and whenever you are unsure. Never take a place from the writer's name, the
-language, or the candidate names.
+PLACE_RULE = """Last, after the other fields, add "place": where the thing the statement describes is or happened,
+as {"country": the country's English name, "area": the town or area alone, without its state or region, or
+null}, only when the statement itself names the country, or a state or region that makes the country certain.
+Otherwise "place" is null: for a town named on its own, a statement about the world or about more than one
+country, a place that appears only in the writer's description of themselves or in the name of an organisation,
+a law or a document, and whenever you are unsure. Never take a place from the writer's name, the language, or
+the candidate names. The place changes nothing else in the json. A town name is never enough: many countries
+share town names, so with no country, state or region written in the statement, "place" is null.
 """
 
 

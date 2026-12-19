@@ -12,6 +12,7 @@ from pathlib import Path
 from app import extract as reading
 from app.config import load_settings
 from app.extract import Candidates
+from app.payload import resolve_place
 from app.text import make_key, sentences
 from scripts.case_checks import failures, validate
 
@@ -112,6 +113,17 @@ def reading_at(ref: str) -> types.ModuleType:
     return module
 
 
+def card_of(result, settings) -> dict:
+    """The card the checks read. With the place rule on (PLACE_READING_ENABLED) it also holds "place", the place
+    the reading named, resolved as the form resolves it, or None; a reading from before the rule has none."""
+    card = result.payload.model_dump()
+    if getattr(settings, "place_reading_enabled", False) and hasattr(result, "place"):
+        resolved = resolve_place(result.place) if result.place is not None else {"place_country": None}
+        card["place"] = ({"country": resolved["place_country"], "area": resolved["place_area"]}
+                         if resolved["place_country"] else None)
+    return card
+
+
 def run_case(case: dict, candidates: Candidates, readings: list, runs: int, settings, pool) -> list[dict]:
     """Every run of every reading is sent at once, so readings compared side by side are read at the same moment."""
     text, about = case_text(case), writing_about(case)
@@ -125,7 +137,7 @@ def run_case(case: dict, candidates: Candidates, readings: list, runs: int, sett
             result = future.result()
             if result is None:
                 no_answer += 1
-            elif lines := failures(result.payload.model_dump(), case["checks"]):
+            elif lines := failures(card_of(result, settings), case["checks"]):
                 misses.append(f"run {number}: " + "; ".join(lines))
             else:
                 passed += 1
@@ -210,7 +222,9 @@ def show(cases: list[dict], names: Candidates | None, settings) -> int:
             print("No result. Review provider status before continuing.")
             return 1
         print(json.dumps({"payload": result.payload.model_dump(), "model": result.model,
-                          "latency_ms": result.latency_ms}, ensure_ascii=False, indent=2))
+                          "latency_ms": result.latency_ms, **({"place": card_of(result, settings)["place"]}
+                                                              if settings.place_reading_enabled else {})},
+                         ensure_ascii=False, indent=2, default=str))
         print("\n".join(sentences(reading.prepared_card(result.payload, candidates), case.get("display_name", "Tester"),
                                    reading.resolve_payload(result.payload, candidates))))
     print("\nHuman review required: record pass/fail for every case run; all three variants must pass case 6.")

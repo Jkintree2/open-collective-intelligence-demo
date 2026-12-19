@@ -739,6 +739,7 @@ A known kind of misreading is caught by code every time; nothing promises the la
 | `{"solution": NAME, "stance": "approve", "for_issue": "Data centers"}` (stance and issue optional; stance may be a list; the issue is matched by its key) | a solution row matches every field given |
 | `{"evidence": NAME, "url": null, "stance": "supports", "about": NAME}` (at least one of evidence, url and about) | an evidence row matches every field given |
 | `{"not": CHECK}`, `{"any": [CHECKS]}`, `{"all": [CHECKS]}` | the check fails; one holds; all hold |
+| `{"place": {"country": "US", "area": "austin"}}` (area optional, `null` for none; matched by `places.area_key`), `{"place": null}` | the place the reading named (19 December 2026, "A place read from the statement"); skipped for a run made without the place rule |
 
 Where `expect` allows two readings, the check is an `any`. A check is never loosened to fit a misreading: a misreading that is known and not fixed yet keeps its check and carries `"known_miss"`, saying what it is. The runner then reports it on every run as `MISSED (known: …)`, and says when it was not seen, but it does not fail the run, so a new miss still stands out. Case 10 is `"checks": "local"`: no call is made, and it is met when its text is over the length limit.
 
@@ -788,17 +789,20 @@ John's emails of 19 December 2026 ("Location"): a statement that gives evidence 
 
 **No extra call.** The reading the site already makes is asked for one more field: `extract.system_prompt(place=True)` is `SYSTEM_PROMPT` followed by `PLACE_RULE`, so the prompt's opening, which the follow-up call shares for DeepSeek's prefix cache, is unchanged. Guests on Home never get the rule (their form has no Place row).
 
-**The rule** (`extract.PLACE_RULE`, as built):
+**The rule** (`extract.PLACE_RULE`, as built). The plan's starting text was tuned against cases 35 to 40 on 19 December 2026, four times, each run against the language model (deepseek-v4-flash) beside `origin/main`: the first text gave "Wichita, Kansas" as the area, so the town did not match, read "Springfield" alone as the United States, and cost case 25 its issue row in some runs; saying where the field goes ("Last, after the other fields") and that a town name is never enough fixed the first two.
 
 ```
-Also return "place". When the statement itself says where the thing it describes is or happened,
-return {"country": the country's English name, "area": the town or area, or null}. Return a town
-only with its country, and only when the statement makes the country certain. Return "place": null
-when the statement is about the world, about more than one country, or names no place; when a
-place appears only in the writer's description of themselves or in the name of an organisation,
-a law or a document; and whenever you are unsure. Never take a place from the writer's name, the
-language, or the candidate names.
+Last, after the other fields, add "place": where the thing the statement describes is or happened,
+as {"country": the country's English name, "area": the town or area alone, without its state or region, or
+null}, only when the statement itself names the country, or a state or region that makes the country certain.
+Otherwise "place" is null: for a town named on its own, a statement about the world or about more than one
+country, a place that appears only in the writer's description of themselves or in the name of an organisation,
+a law or a document, and whenever you are unsure. Never take a place from the writer's name, the language, or
+the candidate names. The place changes nothing else in the json. A town name is never enough: many countries
+share town names, so with no country, state or region written in the statement, "place" is null.
 ```
+
+**Known cost, not fixed (19 December 2026).** With the rule on, case 25 ("I oppose a global carbon tax by referendum because it would hit the poorest households hardest", on the seed) passed 7 of 8, then 2 of 3, then 4 of 8 runs, against 8 of 8 every time for `origin/main`: in the misses the reading leaves out the issue row and the solution's issue. Cases 11, 30 and 31 also missed runs, but missed as often or more on `origin/main` read at the same moment, so they are not the rule's doing. Every other case held. So `PLACE_READING_ENABLED` should stay off until the rule no longer costs case 25 anything.
 
 **Contract.** The reply's top level `"place"` is read by `extract.reading_place()` into `Extraction.place`, a `PlaceItem`, never onto `CardPayload` (the card's `place` is the writer's choice). Anything that is not an object (null, a string, a number, a list) is no place, and nothing about it raises. `main.reading_body` resolves it as the Place row's own value is resolved (`payload.resolve_place`: the country by name or alias, the area cut to 80 characters and kept only with a country) and, when the reading found something and a country came out, adds `payload.place_suggested = {"country": "US", "area": "Austin" | null}`. With the switch off, a reading that found nothing, or no country, the key is absent.
 

@@ -118,3 +118,40 @@ def test_about_alternatives_may_be_words():
     validate([{"about": [["seawall"], "Data centers"]}])
     with pytest.raises(ValueError):
         validate([{"about": [[]]}])
+
+
+# The place the reading named (PLACE_READING_ENABLED; 19 December 2026). cards.py puts it on the card as "place",
+# {"country": code, "area": text or None} or None, only for a run made with the place rule.
+def placed(place):
+    return {**card(), "place": place}
+
+
+def test_place_matches_the_country_and_the_area_by_its_key():
+    austin = placed({"country": "US", "area": "Austin"})
+    assert failures(austin, [{"place": {"country": "US", "area": "austin"}}]) == []
+    assert failures(austin, [{"place": {"country": "US"}}]) == []
+    assert failures(austin, [{"place": {"country": "United States"}}]) == []
+    assert failures(placed({"country": "US", "area": "St. Louis"}), [{"place": {"country": "US", "area": "st louis"}}]) == []
+    assert failures(austin, [{"place": {"country": "US", "area": "Dallas"}}])
+    assert failures(austin, [{"place": {"country": "DE"}}])
+    assert failures(austin, [{"place": None}])
+    # "area": null asks for the country alone.
+    assert failures(placed({"country": "DE", "area": None}), [{"place": {"country": "DE", "area": None}}]) == []
+    assert failures(placed({"country": "DE", "area": "Berlin"}), [{"place": {"country": "DE", "area": None}}])
+
+
+def test_place_null_holds_only_when_the_reading_named_none():
+    assert failures(placed(None), [{"place": None}]) == []
+    assert failures(placed(None), [{"place": {"country": "US"}}])
+
+
+def test_place_is_skipped_for_a_run_made_without_the_place_rule():
+    assert failures(card(), [{"place": {"country": "US", "area": "Austin"}}, {"place": None}]) == []
+
+
+@pytest.mark.parametrize("check", [{"place": "US"}, {"place": {"area": "Austin"}}, {"place": {"country": 5}},
+                                   {"place": {"country": "Atlantis"}}, {"place": {"country": "US", "town": "x"}},
+                                   {"place": {"country": "US", "area": 5}}, {"place": None, "issue": "x"}])
+def test_validate_refuses_a_malformed_place_check(check):
+    with pytest.raises(ValueError):
+        validate([check])

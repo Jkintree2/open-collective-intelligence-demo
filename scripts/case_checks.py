@@ -2,17 +2,22 @@
 
 A card is CardPayload.model_dump() after prepared_card, as extract() returns it. A NAME is a string, matched
 by its key (make_key), or a list of words that must all be in the name. In an evidence check's "about" a list
-is a list of NAMEs instead, any of which will do: ["Data centers", ["cost"]]. docs/planning/05_extraction.md has the table."""
+is a list of NAMEs instead, any of which will do: ["Data centers", ["cost"]]. docs/planning/05_extraction.md has the table.
+
+Since 19 December 2026 a card from a run made with the place rule (PLACE_READING_ENABLED) also holds "place", the
+place the reading named, {"country": code, "area": text or None} or None; a "place" check on a card without it is
+skipped (it holds)."""
 
 import json
 
+from app.places import area_key, country_code
 from app.text import make_key
 
 COUNTS = {"issues", "solutions", "evidence", "stances", "new_issues"}
 STANCES = {"approve", "oppose", "none"}
 SIDES = {"supports", "refutes"}
 KEYS = {"found", "language_ok", "count", "is", "max", "min", "not", "any", "all", "issue", "solution",
-        "for_issue", "stance", "evidence", "url", "about"}
+        "for_issue", "stance", "evidence", "url", "about", "place"}
 
 
 def _kind(check) -> str:
@@ -21,7 +26,7 @@ def _kind(check) -> str:
     keys = set(check)
     if keys - KEYS:
         raise ValueError(f"unknown check key {sorted(keys - KEYS)} in {check!r}")
-    for kind in ("found", "language_ok", "not", "any", "all", "issue"):
+    for kind in ("found", "language_ok", "not", "any", "all", "issue", "place"):
         if keys == {kind}:
             return kind
     if "count" in keys and keys <= {"count", "is", "max", "min"} and len(keys) > 1:
@@ -55,6 +60,12 @@ def _check_one(check) -> None:
             _check_one(inner)
     elif kind == "issue":
         bad = not _name(check["issue"])
+    elif kind == "place":
+        place = check["place"]
+        bad = place is not None and (
+            not isinstance(place, dict) or set(place) - {"country", "area"} or not isinstance(place.get("country"), str)
+            or country_code(place["country"]) is None
+            or ("area" in place and place["area"] is not None and not isinstance(place["area"], str)))
     elif kind == "solution":
         stance = check.get("stance", "none")
         bad = (not _name(check["solution"]) or not isinstance(check.get("for_issue", "x"), str)
@@ -108,8 +119,21 @@ def _evidence(row: dict, check: dict) -> bool:
                                       for name in (about if isinstance(about, list) else [about]))))
 
 
+def _place(card: dict, want) -> bool:
+    """The reading named this place: the country by its code, the area (when the check gives one) by its key."""
+    if "place" not in card:  # a run made without the place rule
+        return True
+    got = card["place"]
+    if want is None or got is None:
+        return want is None and got is None
+    return (got.get("country") == country_code(want["country"])
+            and ("area" not in want or area_key(got.get("area")) == area_key(want["area"])))
+
+
 def _holds(card: dict, check: dict) -> bool:
     kind = _kind(check)
+    if kind == "place":
+        return _place(card, check["place"])
     if kind in ("found", "language_ok"):
         return card.get(kind) is check[kind]
     if kind == "count":
