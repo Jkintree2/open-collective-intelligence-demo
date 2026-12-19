@@ -55,9 +55,10 @@ def test_the_operators_guide_covers_phase_3():
     for phrase in ("`ASK_ENABLED`", "`FOLLOW_UPS_ENABLED`", "`PLACES_ENABLED`", "`ABOUT_ENABLED`", "Add to my statement",
                    "part of the public statement", "Near", "start again when the site restarts", "half a US cent",
                    "a third of a US cent", "After switching it on", "app/guiding/udhr.txt",
-                   "`PLACE_PREFILL_ENABLED`"):
+                   "`PLACE_PREFILL_ENABLED`", "`PLACE_READING_ENABLED`"):
         assert phrase in guide, phrase
-    assert guide.count("**After switching it on:**") == 5
+    assert "It is never read from the statement" not in guide
+    assert guide.count("**After switching it on:**") == 6
 
 
 # Rule 8. The personal words are kept as sha256 digests of their lower-case spelling, so this file does not hold
