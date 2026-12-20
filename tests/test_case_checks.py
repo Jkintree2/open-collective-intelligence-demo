@@ -120,8 +120,8 @@ def test_about_alternatives_may_be_words():
         validate([{"about": [[]]}])
 
 
-# The place the reading named (PLACE_READING_ENABLED; 19 December 2026). cards.py puts it on the card as "place",
-# {"country": code, "area": text or None} or None, only for a run made with the place rule.
+# The place the place request named (PLACE_READING_ENABLED). cards.py puts it on the card as "place",
+# {"country": code, "area": text or None} or None, only for a run made with the switch on.
 def placed(place):
     return {**card(), "place": place}
 

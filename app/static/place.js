@@ -2,10 +2,10 @@
 // PLACES_ENABLED, and registers on the card hook. The place is the writer's choice: a country (or "Not about one
 // place") and a town or area, sent with the post as {country, area}. Since 19 December 2026 (John, "Location") the
 // row may be filled in for the writer when the place is already known (04_interface.md, "A place filled in for
-// you"): from the statement itself (PLACE_READING_ENABLED), from earlier statements on the same evidence or issue
+// you"): from the statement itself (PLACE_READING_ENABLED, a request of its own), from earlier statements on the same evidence or issue
 // (PLACE_PREFILL_ENABLED). The writer can always change it, and Post sends what the row shows.
 (() => {
-  function placeRow({find, request, node, state, changed}) {
+  function placeRow({find, request, node, text, state, changed}) {
     const AREA = 'Town or area, optional';
     const ANONYMOUS = 'A town can tell others who wrote an anonymous statement. Add one only if you are happy with that.';
     const NEEDS_COUNTRY = 'Please choose the country for this town or area.';
@@ -87,14 +87,22 @@
         row.hidden = false; show(); changed();
       } catch { /* no Place row: the card works as before */ }
     })();
+    // The place the statement itself names, asked for in a request of its own once a reading has filled the form
+    // in (never for a form opened by hand, which costs nothing). A late or failed answer changes nothing.
+    async function read(meta) {
+      const statement = text?.value.trim();
+      if (!settings?.reading || chosen || isEditing() || meta?.source !== 'model' || !statement) return;
+      const asked = turn;
+      try {
+        const answer = await request('/api/place/read', {text: statement});
+        if (asked === turn && answer?.place) offer('statement', answer.place);
+      } catch { /* nothing filled in: the row stays as it was */ }
+    }
     // A new statement starts at "Not about one place", whatever the last one chose, unless a place is offered.
     return {
-      opened(payload) {
+      opened(payload, meta) {
         turn += 1; offers = {}; start(); show();
-        ready.then(() => {
-          if (settings?.reading && !isEditing()) offer('statement', payload?.place_suggested);
-          suggest();
-        });
+        ready.then(() => { read(meta); suggest(); });
       },
       posted() { chosen = null; offers = {}; turn += 1; start(); show(); },
     };

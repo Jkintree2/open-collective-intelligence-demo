@@ -259,46 +259,69 @@ test('a failed or late answer changes nothing', async () => {
   assert.deepEqual([p.country.value, p.area.value], ['', '']);
 });
 
-// Phase B (PLACE_READING_ENABLED): the place the reading found in the statement, offered as payload.place_suggested.
+// Phase B (PLACE_READING_ENABLED): the place the statement itself names, asked for in a request of its own
+// (/api/place/read) once a reading has filled the form in. The reading's own answer carries no place.
 const BOTH = {...PLACES, prefill: true, reading: true};
 const FROM_STATEMENT = 'Read from your statement. Change it if it is wrong.';
-const AUSTIN = {place_suggested: {country: 'US', area: 'Austin'}};
+const AUSTIN = {place: {country: 'US', area: 'Austin'}};
+const reads = p => p.requests.filter(r => r.url === '/api/place/read');
 
-test('a place read from the statement beats the issue\'s, and the writer\'s choice beats both', async () => {
+test('after a reading the statement is sent for its place, which beats the issue\'s; the writer\'s choice beats both', async () => {
   const p = await page({}, BOTH);
-  await read(p, [{name: 'Blu City Condominiums'}], AUSTIN);
-  assert.deepEqual([p.country.value, p.area.value], ['US', 'Austin']);
-  assert.equal(line(p).textContent, FROM_STATEMENT);
+  await read(p);
+  assert.equal(reads(p).length, 1);
+  assert.deepEqual(JSON.parse(reads(p)[0].options.body), {text: 'The lifts at Blu City are broken again'});
   suggestions(p)[0].resolve(BLU); await p.flush();
+  assert.deepEqual([p.country.value, p.area.value], ['US', 'St. Louis']);
+  reads(p)[0].resolve(AUSTIN); await p.flush();
   assert.deepEqual([p.country.value, p.area.value], ['US', 'Austin']);
   assert.equal(line(p).textContent, FROM_STATEMENT);
   assert.deepEqual((await shown(p)).place, {country: 'US', area: 'Austin'});
-  // The reading's place is never sent as anything but the row.
-  assert.equal('place_suggested' in await shown(p), false);
   p.country.value = 'DE'; await p.country.emit('change');
   assert.equal(line(p).hidden, true);
   assert.deepEqual((await shown(p)).place, {country: 'DE', area: 'Austin'});
 });
 
-test('the issue\'s place shows when the statement names none', async () => {
+test('the issue\'s place shows when the statement names none, or the request fails', async () => {
   const p = await page({}, BOTH);
   await read(p);
-  suggestions(p)[0].resolve(BLU); await p.flush();
+  reads(p)[0].resolve({place: null}); suggestions(p)[0].resolve(BLU); await p.flush();
   assert.deepEqual([p.country.value, p.area.value], ['US', 'St. Louis']);
   assert.equal(line(p).textContent, FROM_ISSUE);
+  const failed = await page({}, BOTH);
+  await read(failed);
+  reads(failed)[0].fail(500, {message: 'Something went wrong'}); suggestions(failed)[0].resolve(BLU); await failed.flush();
+  assert.deepEqual([failed.country.value, failed.area.value], ['US', 'St. Louis']);
 });
 
-test('with the reading switch off a suggested place is ignored', async () => {
-  const p = await page({}, PREFILL);
-  await read(p, [{name: 'Blu City Condominiums'}], AUSTIN);
-  assert.deepEqual([p.country.value, p.area.value], ['', '']);
+test('the statement is sent for its place only with the switch on, after a reading, and not once the writer has chosen', async () => {
+  const off = await page({}, PREFILL);
+  await read(off);
+  assert.equal(reads(off).length, 0);
+  // A form opened by hand costs nothing: no reading, so no place request.
+  const byHand = await page({}, BOTH);
+  await sent(byHand);
+  assert.equal(reads(byHand).length, 0);
+  // The writer chose first: a late answer changes nothing.
   const only = await page({}, {...PLACES, reading: true});
-  await read(only, [{name: 'Blu City Condominiums'}], AUSTIN);
+  await read(only);
   assert.equal(suggestions(only).length, 0);
-  assert.deepEqual([only.country.value, only.area.value], ['US', 'Austin']);
-  // Anonymous: the country only.
-  only.get('anonymous').checked = true; await only.get('anonymous').emit('change');
-  assert.deepEqual([only.country.value, only.area.value], ['US', '']);
+  only.country.value = 'DE'; await only.country.emit('change');
+  reads(only)[0].resolve(AUSTIN); await only.flush();
+  assert.deepEqual([only.country.value, only.area.value], ['DE', '']);
+  // A country the list does not hold is not offered.
+  const unknown = await page({}, {...PLACES, reading: true});
+  await read(unknown);
+  reads(unknown)[0].resolve({place: {country: 'XX', area: 'Nowhere'}}); await unknown.flush();
+  assert.deepEqual([unknown.country.value, unknown.area.value], ['', '']);
+});
+
+test('an anonymous statement gets the country only from its own place too, and an edit is never sent', async () => {
+  const p = await page({}, {...PLACES, reading: true});
+  await read(p);
+  reads(p)[0].resolve(AUSTIN); await p.flush();
+  p.get('anonymous').checked = true; await p.get('anonymous').emit('change');
+  assert.deepEqual([p.country.value, p.area.value], ['US', '']);
 });
 
 // Phase C: earlier statements about the same evidence, asked for with the issues; the server says which gave it.
@@ -316,8 +339,9 @@ test('the evidence rows\' names and links go with the issue names, and the evide
 
 test('the statement\'s own place beats the evidence\'s', async () => {
   const p = await page({}, BOTH);
-  await read(p, [{name: 'Climate change'}], {...AUSTIN, evidence: [{name: 'Hail storm in Wichita', url: null,
+  await read(p, [{name: 'Climate change'}], {evidence: [{name: 'Hail storm in Wichita', url: null,
     stance: 'supports', about: 'Climate change'}]});
+  reads(p)[0].resolve(AUSTIN);
   suggestions(p)[0].resolve({place: {country: 'US', area: 'Wichita'}, source: 'evidence'}); await p.flush();
   assert.deepEqual([p.country.value, p.area.value], ['US', 'Austin']);
   assert.equal(line(p).textContent, FROM_STATEMENT);

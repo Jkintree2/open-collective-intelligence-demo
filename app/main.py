@@ -711,23 +711,15 @@ def read_statement(request: Request, data: ReadingRequest) -> Response:
     candidates = graph.candidates() if settings.llm_api_key else reading.Candidates.empty()
     result = reading.extract(data.text, name or "Anonymous", candidates, settings,
                              request_id=_request_id(request), writing_about=_writing_about(data, candidates))
-    return JSONResponse(reading_body(result, place=settings.place_reading_enabled))
+    return JSONResponse(reading_body(result))
 
 
-def reading_body(result, *, place: bool = False) -> dict:
-    """What the form's script gets back from a reading (also a guest's, routes_guest_home, which never asks for a
-    place). With `place` (PLACE_READING_ENABLED) the payload also carries `place_suggested`, the place the
-    statement names, for place.js to offer; the card's script hands the payload to the Place row and never posts
-    it, so the writer's own choice is what Post sends."""
+def reading_body(result) -> dict:
+    """What the form's script gets back from a reading (also a guest's, routes_guest_home)."""
     if result is None:
         return {"payload": {"found": False}, "message": NOT_ANSWERING, "source": "manual"}
     message = ENGLISH_ONLY if not result.payload.language_ok else NOT_FOUND if not result.payload.found else ""
-    payload = result.payload.model_dump()
-    if place and result.payload.found and result.payload.language_ok and result.place is not None:
-        resolved = resolve_place(result.place)
-        if resolved["place_country"]:
-            payload["place_suggested"] = {"country": resolved["place_country"], "area": resolved["place_area"]}
-    return {"payload": payload, "message": message,
+    return {"payload": result.payload.model_dump(), "message": message,
             "source": "model" if result.payload.found else "manual", "extraction_raw": result.extraction_raw,
             "model": result.model, "latency_ms": result.latency_ms, "shortened": result.shortened}
 

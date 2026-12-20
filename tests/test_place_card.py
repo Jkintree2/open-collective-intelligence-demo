@@ -337,60 +337,23 @@ def test_a_signed_out_request_is_refused_as_the_place_list_is(prefill_on):
     assert prefill_on.asked == []
 
 
-# Phase B: the reading's place, offered to the form as payload.place_suggested (PLACE_READING_ENABLED).
-@pytest.fixture
-def reading_on(places_on, switch, monkeypatch):
+# Phase B, since 20 December 2026: the place a statement names is a request of its own (tests/test_place_reading.py),
+# so the form's reading is what it was before, whatever the switch says.
+def test_the_reading_never_carries_a_place(places_on, switch, monkeypatch):
     import json
-    from app.extract import Extraction, PlaceItem as Item
-    replies = {}
+    from app.extract import Extraction
+    seen = {}
 
     def extract(text, name, candidates, settings, **kwargs):
-        reply = replies["reply"]
-        payload = CardPayload.model_validate({k: v for k, v in reply.items() if k != "place"})
-        result = Extraction(payload, json.dumps(reply), "reader", 5)
-        result.place = places_on.main.reading.reading_place(json.dumps(reply)) if settings.place_reading_enabled else None
-        replies["place_flag"] = kwargs.get("place")
-        return result
+        seen.update(kwargs)
+        return Extraction(CardPayload.model_validate({"found": True, "issues": [{"name": "Hail storms"}]}),
+                          json.dumps({"found": True, "place": {"country": "United States"}}), "reader", 5)
     monkeypatch.setattr(places_on.main.reading, "extract", extract)
-    places_on.replies = replies
-    places_on.read = lambda reply: (replies.__setitem__("reply", reply),
-                                    places_on.client.post("/api/extract", json={"text": "Hail in Austin"}).json())[1]
-    places_on.Item = Item
-    return places_on
+    for on in (False, True):
+        switch(places_enabled=True, place_reading_enabled=on)
+        body = places_on.client.post("/api/extract", json={"text": "Hail in Austin"}).json()
+        assert "place_suggested" not in body["payload"] and "place" not in body["payload"] and "place" not in seen
 
-
-FOUND = {"found": True, "language_ok": True, "issues": [{"name": "Hail storms"}], "solutions": [], "evidence": []}
-
-
-def test_with_the_switch_off_the_reading_suggests_no_place(reading_on):
-    body = reading_on.read({**FOUND, "place": {"country": "United States", "area": "Austin"}})
-    assert "place_suggested" not in body["payload"] and "place_suggested" not in body
-
-
-def test_with_the_switch_on_the_reading_suggests_the_place(reading_on, switch):
-    switch(places_enabled=True, place_reading_enabled=True)
-    body = reading_on.read({**FOUND, "place": {"country": "United States", "area": "Austin"}})
-    assert body["payload"]["place_suggested"] == {"country": "US", "area": "Austin"}
-    assert reading_on.read({**FOUND, "place": {"country": "Germany", "area": None}})["payload"]["place_suggested"] == {
-        "country": "DE", "area": None}
-    long = reading_on.read({**FOUND, "place": {"country": "US", "area": "x" * 2000}})["payload"]["place_suggested"]
-    assert long["country"] == "US" and len(long["area"]) == 80
-
-
-@pytest.mark.parametrize("place", [None, "United States", 5, ["US"], {"area": "Springfield"}, {"country": "Atlantis"},
-                                   {"country": 7, "area": "Austin"}])
-def test_a_place_that_is_not_one_suggests_nothing(reading_on, switch, place):
-    switch(places_enabled=True, place_reading_enabled=True)
-    body = reading_on.read({**FOUND, "place": place})
-    assert "place_suggested" not in body["payload"]
-
-
-def test_a_reading_that_found_nothing_suggests_no_place(reading_on, switch):
-    switch(places_enabled=True, place_reading_enabled=True)
-    nothing = {"found": False, "language_ok": True, "issues": [], "solutions": [], "evidence": [],
-               "place": {"country": "US"}}
-    assert "place_suggested" not in reading_on.read(nothing)["payload"]
-    assert "place_suggested" not in reading_on.read({**nothing, "language_ok": False})["payload"]
 
 
 # Phase C: the place earlier statements about a piece of evidence agree on (Q73). Evidence beats issues.
