@@ -46,14 +46,41 @@ separately. Do not put a place rule back into the reading prompt.
 
 ## Not checked, and open
 
-* The signed-in form on the live site, and the values on Render. `scripts.smoke` was not run after either merge.
+* The signed-in form on the live site, and the values on Render. `scripts.smoke` was run afterwards against
+  `3b9a530` with `--guest on --guest-home on`: 29 of 29, signed-out pages only (its defaults assume guests are
+  off and fail three checks on this site).
 * With the real language model the Place row has been seen only through `scripts.cards`, never in a browser.
   John's first statement naming a town and its state, once he turns the switch on, is that check.
 * The three lines of copy under the Place row are drafts for John's approval (04_interface.md).
 * The guide's cost line for reading a place ("well under a tenth of a US cent") is an estimate from the length of
   the instructions, not a measured figure.
-* A reply to John with the steps for both switches was drafted for the builder to send; it was unsent when this
-  was written.
+* The reply to John with the steps for both switches was sent by the builder on 20 December 2026.
+
+## A language model tuned on the record (talked through, nothing built)
+
+Asked on 20 December 2026: whether a language model could one day be tuned on the record, or built for John.
+Nothing was built or agreed; it is outside the agreed scope and needs John's word first.
+
+* **Today no model is trained.** Every use of a language model on the site is a prompt sent to a hosted one. The
+  door for phone apps calls none.
+* **Anthropic's post of 18 December 2026** (https://www.anthropic.com/news/expanding-safeguards-ai-research):
+  from its next Opus model Claude blocks work on pretraining large language models (pretraining data, tokenizers,
+  architectures, optimizers, scaling, at every size), visibly and with a fall back to an earlier model. Tuning
+  an existing model is not on that list, though the post says work near language model training may be caught.
+  Building a language model from the start is inside it, and is not sensible for this record anyway.
+* **Which model**: a hosted tuned model (OpenAI, Google) stays on their servers, so it cannot run on a phone. An
+  open small model tuned by us is the only route that fits a phone. Model and tool names need checking when the
+  time comes.
+* **The steps, if it is ever agreed**: choose the one job (reading a statement into issue, claim, evidence and
+  solution) and measure a stock small model with today's prompt first; get the members' consent, leaving out
+  anonymous posts and names; export each statement with the form as its writer corrected it; hold some pairs and
+  the cases in `tests/extraction_cases.json` back for checking; tune an add-on layer (LoRA) on the base model;
+  keep the tuned model only if it clearly beats the stock one on the held-back cases; then shrink it for a phone,
+  where it reaches the site through the door.
+* **Cautions**: the record is small (505 items in all on 20 December 2026, statements far fewer), which is thin
+  for tuning; a good prompt with examples may do as well until it grows. The stored readings came from DeepSeek,
+  so its terms cover their reuse. Whether members' statements may be used this way is John's and theirs to
+  decide.
 
 ## To pick this up
 
