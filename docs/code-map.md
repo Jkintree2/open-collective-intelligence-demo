@@ -59,6 +59,8 @@ app/ask.py         Phase 3: the digest (in order, to the cap, with the left out 
 app/ask_own.py     Ask about me (John, 14 December 2026): the rules that recognise a question about the asker ("Who am I?", "What have I approved?") or a tally ("Which solution has the most approval?"), and the answers built from the database with numbered sources and no call to the language model; an answer about the asker is theirs alone and never kept; signed out, the line that says to sign in; no Cypher
 app/followups.py   Phase 3: the follow-up rules, the call, the guard, and the fixed missing source question; no Cypher
 app/principles.py  Phase 3: guiding_block(), the purpose, the Declaration and the Charter read once from app/guiding/*.txt, first in every prompt that carries them; DOCUMENTS, their About anchors and titles, which About shows and Ask cites as D1 to D3
+app/place_reading.py the place a statement names, asked of the language model in a short request of its own (PLACE_READING_ENABLED): its rules, parse_reply, read_place (never raises); only the statement is sent; no Cypher
+app/routes_place.py POST /api/place/read: read_place for the form's Place row, with its own person and site limits; not found with the switch off
 app/places.py      Phase 3: the country list, country_code() with common aliases, cleaning a town or area; no I/O
 app/readings.py    the back room's readings changed by their writers: reading_payload() (the reading, resolved as the post is, kept as Post.reading_payload), the lines each side adds, page_rows(); no Cypher, no I/O
 app/tidy.py        who may tidy, tidying copy and change sentences, tidied_names() for reloading the seed

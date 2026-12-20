@@ -112,23 +112,27 @@ def test_reading_at_head_loads_and_lists_what_runs_as_today(capsys):
     assert isinstance(changed, list) and "app/extract.py" not in changed
 
 
-def test_a_place_check_is_run_only_with_the_place_rule(capsys):
+def test_a_place_check_is_run_only_with_the_place_request(monkeypatch):
     from types import SimpleNamespace
-    from app.extract import PlaceItem
+    asked = []
 
-    class Placed(Fake):
-        def extract(self, *args, **kwargs):
-            result = super().extract(*args, **kwargs)
-            result.place = PlaceItem(country="United States", area="St. Louis")
-            return result
-
+    def read_place(text, settings):
+        asked.append(text)
+        return {"country": "US", "area": "St. Louis"}
+    monkeypatch.setattr(cards.place_reading, "read_place", read_place)
     case = {**CASE, "checks": [{"found": True}, {"place": {"country": "US", "area": "st louis"}}]}
     wrong = {**CASE, "checks": [{"place": None}]}
     with ThreadPoolExecutor(max_workers=4) as pool:
         on = SimpleNamespace(place_reading_enabled=True)
-        assert cards.run_case(case, cards.context_candidates(case, None), [Placed(GOOD)], 2, on, pool)[0]["passed"] == 2
-        assert cards.run_case(wrong, cards.context_candidates(case, None), [Placed(GOOD)], 2, on, pool)[0]["passed"] == 0
-        # Without the rule (or a reading from before it) the place check is skipped, not failed.
-        assert cards.run_case(wrong, cards.context_candidates(case, None), [Placed(GOOD)], 2, None, pool)[0]["passed"] == 2
-    assert cards.card_of(Extraction(CardPayload.model_validate(GOOD), "{}", "fake", 1),
-                         SimpleNamespace(place_reading_enabled=True))["place"] is None
+        assert cards.run_case(case, cards.context_candidates(case, None), [Fake(GOOD)], 2, on, pool)[0]["passed"] == 2
+        assert len(asked) == 2  # one place request for each run, whatever number of readings sit side by side
+        assert cards.run_case(wrong, cards.context_candidates(case, None), [Fake(GOOD)], 2, on, pool)[0]["passed"] == 0
+        # Without the switch the place is not asked for and the place check is skipped, not failed.
+        asked.clear()
+        assert cards.run_case(wrong, cards.context_candidates(case, None), [Fake(GOOD)], 2, None, pool)[0]["passed"] == 2
+        # A case with no place check never asks, switch or not.
+        assert cards.run_case(CASE, cards.context_candidates(CASE, None), [Fake(GOOD)], 2, on, pool)[0]["passed"] == 2
+        assert asked == []
+    result = Extraction(CardPayload.model_validate(GOOD), "{}", "fake", 1)
+    assert "place" not in cards.card_of(result, on) and cards.card_of(result, on, None)["place"] is None
+

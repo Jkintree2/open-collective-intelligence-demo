@@ -1145,7 +1145,7 @@ From earlier statements about the same evidence (`PLACE_PREFILL_ENABLED`; 03_sch
 
 > Filled in from earlier statements about this evidence. Change it if this statement is about somewhere else.
 
-Read from the statement itself (`PLACE_READING_ENABLED`; 05_extraction.md, "A place read from the statement"):
+Read from the statement itself (`PLACE_READING_ENABLED`; 05_extraction.md, "A place read from the statement"). It is asked for in a request of its own after the form has opened (`POST /api/place/read`), so it arrives a moment later than the rows, and never replaces a place the writer has already chosen:
 
 > Read from your statement. Change it if it is wrong.
 

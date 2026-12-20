@@ -64,8 +64,7 @@ def read_statement(request: Request, data: GuestStatement) -> Response:
         return JSONResponse({"message": refused}, status_code=429)
     names = graph.candidates() if settings.llm_api_key else reading.Candidates.empty()
     result = reading.extract(data.text, guest_home.GUEST_NAME, names, settings,
-                             request_id=getattr(request.state, "request_id", None), attempts=1,
-                             place=False)  # a guest's form has no Place row (decision 7, 19 December 2026)
+                             request_id=getattr(request.state, "request_id", None), attempts=1)
     return JSONResponse(main.reading_body(result))
 
 

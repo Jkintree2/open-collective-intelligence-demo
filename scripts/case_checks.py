@@ -4,9 +4,9 @@ A card is CardPayload.model_dump() after prepared_card, as extract() returns it.
 by its key (make_key), or a list of words that must all be in the name. In an evidence check's "about" a list
 is a list of NAMEs instead, any of which will do: ["Data centers", ["cost"]]. docs/planning/05_extraction.md has the table.
 
-Since 19 December 2026 a card from a run made with the place rule (PLACE_READING_ENABLED) also holds "place", the
-place the reading named, {"country": code, "area": text or None} or None; a "place" check on a card without it is
-skipped (it holds)."""
+Since 20 December 2026 a card may also hold "place", what the place request (app/place_reading.py,
+PLACE_READING_ENABLED) answered for the statement, {"country": code, "area": text or None} or None; a "place"
+check on a card without it is skipped (it holds)."""
 
 import json
 
@@ -121,7 +121,7 @@ def _evidence(row: dict, check: dict) -> bool:
 
 def _place(card: dict, want) -> bool:
     """The reading named this place: the country by its code, the area (when the check gives one) by its key."""
-    if "place" not in card:  # a run made without the place rule
+    if "place" not in card:  # a run made without the place request
         return True
     got = card["place"]
     if want is None or got is None:

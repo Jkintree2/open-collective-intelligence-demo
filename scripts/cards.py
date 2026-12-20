@@ -9,10 +9,9 @@ import types
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from app import extract as reading
+from app import extract as reading, place_reading
 from app.config import load_settings
 from app.extract import Candidates
-from app.payload import resolve_place
 from app.text import make_key, sentences
 from scripts.case_checks import failures, validate
 
@@ -113,15 +112,25 @@ def reading_at(ref: str) -> types.ModuleType:
     return module
 
 
-def card_of(result, settings) -> dict:
-    """The card the checks read. With the place rule on (PLACE_READING_ENABLED) it also holds "place", the place
-    the reading named, resolved as the form resolves it, or None; a reading from before the rule has none."""
+def wants_place(case: dict) -> bool:
+    return '"place"' in json.dumps(case.get("checks", []))
+
+
+def card_of(result, settings, place=...) -> dict:
+    """The card the checks read. `place` is what the place request (app/place_reading.py, PLACE_READING_ENABLED)
+    answered for the statement, {"country": code, "area": text or None} or None; left out, the card holds no
+    "place" and a place check is skipped."""
     card = result.payload.model_dump()
-    if getattr(settings, "place_reading_enabled", False) and hasattr(result, "place"):
-        resolved = resolve_place(result.place) if result.place is not None else {"place_country": None}
-        card["place"] = ({"country": resolved["place_country"], "area": resolved["place_area"]}
-                         if resolved["place_country"] else None)
+    if place is not ...:
+        card["place"] = place
     return card
+
+
+def place_of(case: dict, settings):
+    """The place request's answer for a case with a place check, asked only with PLACE_READING_ENABLED."""
+    if getattr(settings, "place_reading_enabled", False) and wants_place(case):
+        return place_reading.read_place(case_text(case), settings)
+    return ...
 
 
 def run_case(case: dict, candidates: Candidates, readings: list, runs: int, settings, pool) -> list[dict]:
@@ -130,6 +139,8 @@ def run_case(case: dict, candidates: Candidates, readings: list, runs: int, sett
     name = case.get("display_name", "Tester")
     columns = [[pool.submit(each.extract, text, name, candidates, settings, writing_about=about) for _ in range(runs)]
                for each in readings]
+    # The place is a request of its own, the same whichever reading it sits beside: one for each run.
+    places = [pool.submit(place_of, case, settings) for _ in range(runs)]
     results = []
     for column in columns:
         passed, no_answer, misses = 0, 0, []
@@ -137,7 +148,7 @@ def run_case(case: dict, candidates: Candidates, readings: list, runs: int, sett
             result = future.result()
             if result is None:
                 no_answer += 1
-            elif lines := failures(card_of(result, settings), case["checks"]):
+            elif lines := failures(card_of(result, settings, places[number - 1].result()), case["checks"]):
                 misses.append(f"run {number}: " + "; ".join(lines))
             else:
                 passed += 1
@@ -221,10 +232,10 @@ def show(cases: list[dict], names: Candidates | None, settings) -> int:
         if result is None:
             print("No result. Review provider status before continuing.")
             return 1
+        placed = place_of(case, settings)
         print(json.dumps({"payload": result.payload.model_dump(), "model": result.model,
-                          "latency_ms": result.latency_ms, **({"place": card_of(result, settings)["place"]}
-                                                              if settings.place_reading_enabled else {})},
-                         ensure_ascii=False, indent=2, default=str))
+                          "latency_ms": result.latency_ms, **({} if placed is ... else {"place": placed})},
+                         ensure_ascii=False, indent=2))
         print("\n".join(sentences(reading.prepared_card(result.payload, candidates), case.get("display_name", "Tester"),
                                    reading.resolve_payload(result.payload, candidates))))
     print("\nHuman review required: record pass/fail for every case run; all three variants must pass case 6.")

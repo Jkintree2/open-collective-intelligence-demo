@@ -287,9 +287,7 @@ def test_a_guest_statement_fills_in_the_form_and_writes_nothing(guest):
     assert body["payload"]["issues"][0]["name"] == "Security Council veto"
     assert body["payload"]["solutions"][0]["name"] == "Reform the veto"
     # Read under "A guest", one attempt, about no item, whatever the request says.
-    # A guest's form has no Place row, so the reading is never asked for a place (19 December 2026).
-    assert guest.calls == [("extract", "A guest", {"request_id": guest.calls[0][2]["request_id"], "attempts": 1,
-                                                   "place": False})]
+    assert guest.calls == [("extract", "A guest", {"request_id": guest.calls[0][2]["request_id"], "attempts": 1})]
     assert guest.writes == []
 
 

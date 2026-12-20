@@ -14,8 +14,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.payload import (Candidates, CardPayload, IssueItem, PlaceItem, SolutionItem, EvidenceItem, ResolvedPayload,
-                         resolve_payload)
+from app.payload import Candidates, CardPayload, IssueItem, SolutionItem, EvidenceItem, ResolvedPayload, resolve_payload
 from app.principles import guiding_block
 from app.text import NAME_MAX, clean_name, make_key
 
@@ -97,25 +96,6 @@ Give a short explanatory note for found false or uncertainty. No confidence scor
 
 SYSTEM_PROMPT = "\n" + guiding_block() + "\n" + READING_RULES
 
-# The Place row filled in for the writer (John, 19 December 2026, "Location"; 05_extraction.md, "A place read from
-# the statement"): with PLACE_READING_ENABLED the reading may also name the place the statement is about. It goes
-# after the reading rules, so the prompt's opening, which follow-up questions share, is unchanged. The place is only
-# offered to the form; the writer confirms it, and nothing the reading says is stored as the place.
-PLACE_RULE = """Last, after the other fields, add "place": where the thing the statement describes is or happened,
-as {"country": the country's English name, "area": the town or area alone, without its state or region, or
-null}, only when the statement itself names the country, or a state or region that makes the country certain.
-Otherwise "place" is null: for a town named on its own, a statement about the world or about more than one
-country, a place that appears only in the writer's description of themselves or in the name of an organisation,
-a law or a document, and whenever you are unsure. Never take a place from the writer's name, the language, or
-the candidate names. The place changes nothing else in the json. A town name is never enough: many countries
-share town names, so with no country, state or region written in the statement, "place" is null.
-"""
-
-
-def system_prompt(place: bool = False) -> str:
-    """The reading's instructions: SYSTEM_PROMPT, byte for byte, and with `place` the place rule after it."""
-    return SYSTEM_PROMPT + PLACE_RULE if place else SYSTEM_PROMPT
-
 
 @dataclass
 class Extraction:
@@ -125,8 +105,6 @@ class Extraction:
     latency_ms: int
     shortened: bool = False
     usage: dict[str, Any] | None = None
-    # The place the reading named (PLACE_READING_ENABLED), as it named it; never on the card and never stored.
-    place: PlaceItem | None = None
 
 
 WritingAbout = str | tuple[str, str] | None
@@ -150,7 +128,7 @@ def _writing_about(writing_about: WritingAbout, candidates: Candidates) -> dict[
 
 
 def build_messages(text: str, display_name: str, candidates: Candidates,
-                   writing_about: WritingAbout = None, *, place: bool = False) -> list[dict[str, str]]:
+                   writing_about: WritingAbout = None) -> list[dict[str, str]]:
     context = {
         "display_name": display_name,
         "writing_about": _writing_about(writing_about, candidates),
@@ -161,35 +139,18 @@ def build_messages(text: str, display_name: str, candidates: Candidates,
         "existing_evidence": list(candidates.evidence.values()),
         "statement": text,
     }
-    return [{"role": "system", "content": system_prompt(place)},
+    return [{"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
 
 
-def _reply_object(content: str) -> Any:
-    """The reply's JSON object, also when the model wrapped it in a fence or a sentence."""
+def parse_payload(content: str) -> CardPayload:
     try:
-        return json.loads(content)
+        data = json.loads(content)
     except json.JSONDecodeError:
         start = content.find("{")
         if start < 0:
             raise ValueError("no json object") from None
         data, _ = json.JSONDecoder().raw_decode(content[start:])
-        return data
-
-
-def reading_place(content: str) -> PlaceItem | None:
-    """The reply's top level "place", read as the Place row reads a place, or None for anything that is not an
-    object (null, a string, a number, a list) or cannot be read. Never raises."""
-    try:
-        place = _reply_object(content).get("place")
-        return PlaceItem.model_validate({"country": place.get("country"), "area": place.get("area")}) \
-            if isinstance(place, dict) else None
-    except (ValueError, AttributeError, ValidationError):
-        return None
-
-
-def parse_payload(content: str) -> CardPayload:
-    data = _reply_object(content)
     if not isinstance(data, dict) or not isinstance(data.get("found"), bool):
         raise ValueError("no card result")
     return CardPayload.model_validate(data)
@@ -372,13 +333,10 @@ def call_model(messages: list[dict[str, str]], settings: Settings, *,
 
 
 def extract(text: str, display_name: str, candidates: Candidates, settings: Settings, *,
-            writing_about: WritingAbout = None, place: bool | None = None, **kwargs: Any) -> Extraction | None:
-    """The reading's card. `place` (PLACE_READING_ENABLED unless given) adds the place rule and reads the place."""
-    place = settings.place_reading_enabled if place is None else place
-    result = call_model(build_messages(text, display_name, candidates, writing_about, place=place), settings,
+            writing_about: WritingAbout = None, **kwargs: Any) -> Extraction | None:
+    result = call_model(build_messages(text, display_name, candidates, writing_about), settings,
                         chars=len(text), **kwargs)
     if result is not None:
-        result.place = reading_place(result.extraction_raw) if place else None
         raw = result.payload.issues + result.payload.solutions + result.payload.evidence
         result.shortened = any(len(item.name or "") > NAME_MAX for item in raw)
         result.payload = prepared_card(result.payload, candidates, text)

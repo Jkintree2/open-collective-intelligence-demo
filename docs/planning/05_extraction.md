@@ -739,7 +739,7 @@ A known kind of misreading is caught by code every time; nothing promises the la
 | `{"solution": NAME, "stance": "approve", "for_issue": "Data centers"}` (stance and issue optional; stance may be a list; the issue is matched by its key) | a solution row matches every field given |
 | `{"evidence": NAME, "url": null, "stance": "supports", "about": NAME}` (at least one of evidence, url and about) | an evidence row matches every field given |
 | `{"not": CHECK}`, `{"any": [CHECKS]}`, `{"all": [CHECKS]}` | the check fails; one holds; all hold |
-| `{"place": {"country": "US", "area": "austin"}}` (area optional, `null` for none; matched by `places.area_key`), `{"place": null}` | the place the reading named (19 December 2026, "A place read from the statement"); skipped for a run made without the place rule |
+| `{"place": {"country": "US", "area": "austin"}}` (area optional, `null` for none; matched by `places.area_key`), `{"place": null}` | the place the place request named ("A place read from the statement"); skipped for a run made without `PLACE_READING_ENABLED` |
 
 Where `expect` allows two readings, the check is an `any`. A check is never loosened to fit a misreading: a misreading that is known and not fixed yet keeps its check and carries `"known_miss"`, saying what it is. The runner then reports it on every run as `MISSED (known: …)`, and says when it was not seen, but it does not fail the run, so a new miss still stands out. Case 10 is `"checks": "local"`: no call is made, and it is met when its text is over the length limit.
 
@@ -783,28 +783,31 @@ John asked "Who am I?" and "When I ask, who am I? You should be able to answer w
 
 **Tests.** `tests/test_ask_own.py` (the rules, question by question, with the statements and why-questions that must not match; every answer from stubbed rows; the copy), `tests/test_ask_own_routes.py` (no key, no count, never kept, no id or email in the reply, another member gets their own, the passphrase site, a tally kept, the page without JavaScript), `tests/test_live_ask_own.py` (Q62 to Q66 and the answers on the fixture record), and `tests/test_ask.cjs` (the order of a visit's answers, an issue source, a personal answer not listed).
 
-## A place read from the statement (added 19 December 2026)
+## A place read from the statement (added 19 December 2026, a request of its own since 20 December)
 
-John's emails of 19 December 2026 ("Location"): a statement that gives evidence for a specific place, such as an unprecedented hail storm, may have the place filled in "by the prototype or by the person". Behind `PLACE_READING_ENABLED` (which needs `PLACES_ENABLED`); unset, the reading prompt is byte for byte as before (`tests/test_principles.py`) and nothing below happens.
+John's emails of 19 December 2026 ("Location"): a statement that gives evidence for a specific place, such as an unprecedented hail storm, may have the place filled in "by the prototype or by the person". Behind `PLACE_READING_ENABLED` (which needs `PLACES_ENABLED`); unset, nothing below happens.
 
-**No extra call.** The reading the site already makes is asked for one more field: `extract.system_prompt(place=True)` is `SYSTEM_PROMPT` followed by `PLACE_RULE`, so the prompt's opening, which the follow-up call shares for DeepSeek's prefix cache, is unchanged. Guests on Home never get the rule (their form has no Place row).
+**A request of its own.** As first built, the place was one more field of the reading: a rule added to the end of the reading prompt. That cost an existing case: with the rule on, case 25 ("I oppose a global carbon tax by referendum because it would hit the poorest households hardest", on the seed) passed 7 of 8, then 2 of 3, then 4 of 8 runs, against 8 of 8 for the prompt without it. So since 20 December 2026 the reading prompt has no place rule at all, with the switch on or off (`tests/test_principles.py`, `tests/test_place_reading.py`), and the place is asked for separately: `app/place_reading.py`, called by `POST /api/place/read` (`app/routes_place.py`) once a reading has filled the form in, beside the follow-up questions. Checked on 20 December 2026 against the language model (deepseek-v4-flash), eight runs each, with the switch on: cases 35 to 40 passed 8 of 8, and case 25 passed 8 of 8.
 
-**The rule** (`extract.PLACE_RULE`, as built). The plan's starting text was tuned against cases 35 to 40 on 19 December 2026, four times, each run against the language model (deepseek-v4-flash) beside `origin/main`: the first text gave "Wichita, Kansas" as the area, so the town did not match, read "Springfield" alone as the United States, and cost case 25 its issue row in some runs; saying where the field goes ("Last, after the other fields") and that a town name is never enough fixed the first two.
+**What is sent.** The system message is `place_reading.PLACE_RULES`, short, with no guiding documents; the user message is `{"statement": <the text>}` and nothing else: no name, no candidate names, nothing from the database. `max_tokens` 60, one attempt, 15 seconds. The rules, as built:
 
 ```
-Last, after the other fields, add "place": where the thing the statement describes is or happened,
-as {"country": the country's English name, "area": the town or area alone, without its state or region, or
-null}, only when the statement itself names the country, or a state or region that makes the country certain.
-Otherwise "place" is null: for a town named on its own, a statement about the world or about more than one
-country, a place that appears only in the writer's description of themselves or in the name of an organisation,
-a law or a document, and whenever you are unsure. Never take a place from the writer's name, the language, or
-the candidate names. The place changes nothing else in the json. A town name is never enough: many countries
-share town names, so with no country, state or region written in the statement, "place" is null.
+Give a place only when the statement itself names the country, or a state or region that makes the country certain.
+Give "place": null for a town named on its own, since many countries share town names; for a statement about the
+world or about more than one country; for a place that appears only in the writer's description of themselves or
+in the name of an organisation, a law or a document; for a statement that is hostile, empty or not in English; and
+whenever you are unsure. Never take a place from the language the statement is written in.
 ```
 
-**Known cost, not fixed (19 December 2026).** With the rule on, case 25 ("I oppose a global carbon tax by referendum because it would hit the poorest households hardest", on the seed) passed 7 of 8, then 2 of 3, then 4 of 8 runs, against 8 of 8 every time for `origin/main`: in the misses the reading leaves out the issue row and the solution's issue. Cases 11, 30 and 31 also missed runs, but missed as often or more on `origin/main` read at the same moment, so they are not the rule's doing. Every other case held. So `PLACE_READING_ENABLED` should stay off until the rule no longer costs case 25 anything.
+followed by five examples (Wichita, Kansas; Germany; a global referendum; "As an American"; Springfield alone).
 
-**Contract.** The reply's top level `"place"` is read by `extract.reading_place()` into `Extraction.place`, a `PlaceItem`, never onto `CardPayload` (the card's `place` is the writer's choice). Anything that is not an object (null, a string, a number, a list) is no place, and nothing about it raises. `main.reading_body` resolves it as the Place row's own value is resolved (`payload.resolve_place`: the country by name or alias, the area cut to 80 characters and kept only with a country) and, when the reading found something and a country came out, adds `payload.place_suggested = {"country": "US", "area": "Austin" | null}`. With the switch off, a reading that found nothing, or no country, the key is absent.
+**Contract.** The reply is `{"place": {"country": <English name>, "area": <town alone> or null}}` or `{"place": null}`. `place_reading.parse_reply` reads it into a `PlaceItem`; anything that is not an object (null, a string, a number, a list) is no place. `read_place` resolves it as the Place row's own value is resolved (`payload.resolve_place`: the country by name or alias, the area cut to 80 characters and kept only with a country) and answers `{"country": "US", "area": "Wichita" | null}` or nothing. It never raises: no key, an empty statement, a spent allowance, a slow or failing language model and a bad reply all give no place, and the form is as if the switch were off.
+
+**When it is asked.** Only after a reading by the language model filled the form in (never for a form opened by hand, which costs nothing), only for a new statement (never an edit), and not once the writer has chosen a place. Guests have no Place row and never ask. The route answers not found with the switch off, needs the visitor to be let in and the site's own origin, and takes at most 4,000 characters.
+
+**Allowance and cost.** Its own counts, the size of the follow-up questions' (`routes_place.py`): 10 in ten minutes for one person, 6 a minute and 300 a day for the site, starting again when the site restarts. It never spends a reading. One request is about 350 tokens in and under 30 out.
+
+**The cases.** Cases 35 to 40 carry a `place` check. `scripts/cards.py` asks `place_reading.read_place` for each run of a case that has one, with `PLACE_READING_ENABLED` on; off, the check is skipped.
 
 **Where it goes.** `place.js` offers it to the Place row as the statement's own place, below the writer's own choice and the place of a post being edited, above the evidence's and the issue's places (04_interface.md, "A place filled in for you"). Post sends what the row shows. **The language model never writes a place to the database.**
 
