@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.backup import InvalidBackup, properties
-from app.extract import Candidates
+from app.extract import Candidates, CardPayload
 from app.payload import NO_PLACE, PlaceItem, place_needs_country, resolve_place
 
 CARD = {"text": "The river floods every spring.", "issues": [{"name": "River flooding"}]}
@@ -256,3 +256,188 @@ def test_the_question_indexes_are_made_only_with_the_ask_switch(monkeypatch):
             pass
     asyncio.run(start(False)); asyncio.run(start(True))
     assert asked == [False, True]
+
+
+# The Place row filled in for the writer (John, 19 December 2026, "Location"), phase A: the place earlier statements
+# on the same issue agree on (Q72 and places.agreed_place), offered through GET /api/place/suggest.
+def _rows(country, area=None, n=1):
+    return [{"country": country, "area": area, "area_key": area and area.lower().replace(".", ""),
+             "created_at": NOW} for _ in range(n)]
+
+
+@pytest.fixture
+def prefill_on(places_on, switch, monkeypatch):
+    issues = {"blu city condominiums": _rows("US", "St. Louis", 3), "st louis transit": _rows("US", "St. Louis", 2),
+              "hamburg harbour": _rows("DE", "Hamburg", 2), "climate change": _rows("US", "Austin") + _rows(None, n=19),
+              "missouri roads": _rows("US", "Kansas City") + _rows("US")}
+    asked = []
+    monkeypatch.setattr("app.graph_places.issue_post_places", lambda key: asked.append(key) or issues.get(key, []))
+    switch(places_enabled=True, place_prefill_enabled=True)
+    places_on.asked = asked
+    return places_on
+
+
+def suggest(app, query):
+    return app.client.get("/api/place/suggest?" + query)
+
+
+def test_the_place_list_says_which_fillings_are_on_only_when_they_are(places_on, switch):
+    # Switched off, the list's answer is as it was before, byte for byte.
+    assert set(places_on.client.get("/api/place").json()) == {"not_one_place", "choices"}
+    switch(places_enabled=True, place_prefill_enabled=True)
+    answer = places_on.client.get("/api/place").json()
+    assert answer["prefill"] is True and "reading" not in answer
+    switch(places_enabled=True, place_prefill_enabled=False, place_reading_enabled=True)
+    answer = places_on.client.get("/api/place").json()
+    assert answer["reading"] is True and "prefill" not in answer
+
+
+def test_the_suggestion_is_not_there_with_the_switch_off(places_on):
+    assert suggest(places_on, "issue=Blu+City+Condominiums").status_code == 404
+
+
+def test_one_issue_with_an_agreed_place_gives_it(prefill_on):
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums").json() == {
+        "place": {"country": "US", "area": "St. Louis"}, "source": "issue"}
+    assert prefill_on.asked == ["blu city condominiums"]
+
+
+def test_an_unknown_or_empty_issue_or_one_place_among_many_gives_nothing(prefill_on):
+    for query in ("issue=No+such+issue", "issue=", "", "issue=Climate+change", "issue=%20%20"):
+        assert suggest(prefill_on, query).json() == {"place": None, "source": None}, query
+
+
+def test_two_issues_must_agree(prefill_on):
+    # Two issues placed in different places: nothing from issues.
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums&issue=Hamburg+harbour").json() == {
+        "place": None, "source": None}
+    # One with no place leaves the other's.
+    assert suggest(prefill_on, "issue=Climate+change&issue=Hamburg+harbour").json() == {
+        "place": {"country": "DE", "area": "Hamburg"}, "source": "issue"}
+    # Two that agree, written two ways.
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums&issue=St+Louis+transit").json()["place"] == {
+        "country": "US", "area": "St. Louis"}
+    # The same country but not the same town is not the same place: nothing.
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums&issue=Missouri+roads").json()["place"] is None
+
+
+def test_at_most_three_issues_are_read_each_cut_to_300_characters(prefill_on):
+    query = "&".join(["issue=Climate+change"] * 3 + ["issue=Hamburg+harbour"])
+    assert suggest(prefill_on, query).json() == {"place": None, "source": None}
+    assert prefill_on.asked == ["climate change"]
+    prefill_on.asked.clear()
+    suggest(prefill_on, "issue=" + "a" * 400)
+    assert prefill_on.asked == ["a" * 300]
+
+
+def test_a_signed_out_request_is_refused_as_the_place_list_is(prefill_on):
+    prefill_on.client.cookies.clear()
+    refused, listed = suggest(prefill_on, "issue=Blu+City+Condominiums"), prefill_on.client.get("/api/place")
+    assert refused.status_code == listed.status_code != 200
+    assert prefill_on.asked == []
+
+
+# Phase B: the reading's place, offered to the form as payload.place_suggested (PLACE_READING_ENABLED).
+@pytest.fixture
+def reading_on(places_on, switch, monkeypatch):
+    import json
+    from app.extract import Extraction, PlaceItem as Item
+    replies = {}
+
+    def extract(text, name, candidates, settings, **kwargs):
+        reply = replies["reply"]
+        payload = CardPayload.model_validate({k: v for k, v in reply.items() if k != "place"})
+        result = Extraction(payload, json.dumps(reply), "reader", 5)
+        result.place = places_on.main.reading.reading_place(json.dumps(reply)) if settings.place_reading_enabled else None
+        replies["place_flag"] = kwargs.get("place")
+        return result
+    monkeypatch.setattr(places_on.main.reading, "extract", extract)
+    places_on.replies = replies
+    places_on.read = lambda reply: (replies.__setitem__("reply", reply),
+                                    places_on.client.post("/api/extract", json={"text": "Hail in Austin"}).json())[1]
+    places_on.Item = Item
+    return places_on
+
+
+FOUND = {"found": True, "language_ok": True, "issues": [{"name": "Hail storms"}], "solutions": [], "evidence": []}
+
+
+def test_with_the_switch_off_the_reading_suggests_no_place(reading_on):
+    body = reading_on.read({**FOUND, "place": {"country": "United States", "area": "Austin"}})
+    assert "place_suggested" not in body["payload"] and "place_suggested" not in body
+
+
+def test_with_the_switch_on_the_reading_suggests_the_place(reading_on, switch):
+    switch(places_enabled=True, place_reading_enabled=True)
+    body = reading_on.read({**FOUND, "place": {"country": "United States", "area": "Austin"}})
+    assert body["payload"]["place_suggested"] == {"country": "US", "area": "Austin"}
+    assert reading_on.read({**FOUND, "place": {"country": "Germany", "area": None}})["payload"]["place_suggested"] == {
+        "country": "DE", "area": None}
+    long = reading_on.read({**FOUND, "place": {"country": "US", "area": "x" * 2000}})["payload"]["place_suggested"]
+    assert long["country"] == "US" and len(long["area"]) == 80
+
+
+@pytest.mark.parametrize("place", [None, "United States", 5, ["US"], {"area": "Springfield"}, {"country": "Atlantis"},
+                                   {"country": 7, "area": "Austin"}])
+def test_a_place_that_is_not_one_suggests_nothing(reading_on, switch, place):
+    switch(places_enabled=True, place_reading_enabled=True)
+    body = reading_on.read({**FOUND, "place": place})
+    assert "place_suggested" not in body["payload"]
+
+
+def test_a_reading_that_found_nothing_suggests_no_place(reading_on, switch):
+    switch(places_enabled=True, place_reading_enabled=True)
+    nothing = {"found": False, "language_ok": True, "issues": [], "solutions": [], "evidence": [],
+               "place": {"country": "US"}}
+    assert "place_suggested" not in reading_on.read(nothing)["payload"]
+    assert "place_suggested" not in reading_on.read({**nothing, "language_ok": False})["payload"]
+
+
+# Phase C: the place earlier statements about a piece of evidence agree on (Q73). Evidence beats issues.
+@pytest.fixture
+def evidence_on(prefill_on, monkeypatch):
+    evidence = {"hail storm in wichita": _rows("US", "Wichita", 3), "crop records": _rows(None, n=2),
+                "flood gauge": _rows("DE", "Hamburg", 2), "storm photos": _rows("US", "Wichita", 1)}
+    asked = []
+    monkeypatch.setattr("app.graph_places.evidence_post_places", lambda key: asked.append(key) or evidence.get(key, []))
+    known = Candidates(evidence={"hail storm in wichita": "Hail storm in Wichita", "crop records": "Crop records",
+                                 "flood gauge": "Flood gauge", "storm photos": "Storm photos"},
+                       evidence_links={"example.org/hail": "hail storm in wichita"})
+    monkeypatch.setattr(prefill_on.main.graph, "candidates", lambda: known)
+    prefill_on.evidence_asked = asked
+    return prefill_on
+
+
+def test_evidence_that_agrees_beats_an_issue_that_agrees_elsewhere(evidence_on):
+    assert suggest(evidence_on, "issue=Blu+City+Condominiums&evidence=Hail+storm+in+Wichita").json() == {
+        "place": {"country": "US", "area": "Wichita"}, "source": "evidence"}
+    # Evidence with no agreed place leaves the issue's.
+    assert suggest(evidence_on, "issue=Blu+City+Condominiums&evidence=Crop+records").json() == {
+        "place": {"country": "US", "area": "St. Louis"}, "source": "issue"}
+    # Two pieces of evidence must agree as issues must.
+    assert suggest(evidence_on, "issue=Blu+City+Condominiums&evidence=Hail+storm+in+Wichita&evidence=Flood+gauge"
+                   ).json() == {"place": {"country": "US", "area": "St. Louis"}, "source": "issue"}
+    assert suggest(evidence_on, "evidence=Hail+storm+in+Wichita&evidence=Storm+photos").json()["source"] == "evidence"
+
+
+def test_new_evidence_is_ignored_and_a_known_link_finds_its_evidence(evidence_on):
+    assert suggest(evidence_on, "evidence=A+new+report").json() == {"place": None, "source": None}
+    assert evidence_on.evidence_asked == []
+    # The link already in the database finds its evidence whatever name was typed.
+    assert suggest(evidence_on, "evidence=Some+other+name&link=https%3A%2F%2Fwww.example.org%2Fhail%2F").json() == {
+        "place": {"country": "US", "area": "Wichita"}, "source": "evidence"}
+    assert evidence_on.evidence_asked == ["hail storm in wichita"]
+    assert suggest(evidence_on, "link=https%3A%2F%2Fexample.org%2Fnew").json() == {"place": None, "source": None}
+
+
+def test_at_most_five_evidence_names_and_five_links_are_read(evidence_on):
+    query = "&".join(["evidence=Crop+records"] * 5 + ["evidence=Hail+storm+in+Wichita"])
+    assert suggest(evidence_on, query).json() == {"place": None, "source": None}
+    query = "&".join(["link=https%3A%2F%2Fexample.org%2Fnew"] * 5 + ["link=https%3A%2F%2Fexample.org%2Fhail"])
+    assert suggest(evidence_on, query).json() == {"place": None, "source": None}
+    assert "hail storm in wichita" not in evidence_on.evidence_asked
+
+
+def test_no_evidence_asked_reads_no_names(prefill_on, monkeypatch):
+    monkeypatch.setattr(prefill_on.main.graph, "candidates", lambda: pytest.fail("no evidence, no names read"))
+    assert suggest(prefill_on, "issue=Blu+City+Condominiums").json()["source"] == "issue"

@@ -160,3 +160,52 @@ def test_q43_reads_only_the_newest_placed_posts_and_caps_the_issues(live_graph, 
     assert graph_places.issues_near("DE", None) == {"heat", "veto"}
     monkeypatch.setattr(graph_places, "NEAR_ISSUES", 1)
     assert len(graph_places.issues_near("DE", None)) == 1
+
+
+def test_q72_reads_every_post_tied_to_an_issue_placed_or_not(live_graph):
+    # The Place row filled in (John, 19 December 2026), phase A: the posts behind an issue, by the edges that carry
+    # their id, a claim, evidence about it, or a solution proposed for it.
+    for minutes, person in enumerate(("acct:ada", "acct:bob", "acct:cy")):
+        post(live_graph, person, "Floods again", minutes=minutes, country="US", area="St. Louis",
+             issues=[{"name": "River flooding"}])
+    post(live_graph, "acct:di", "A report", minutes=5, country="US", area="st louis",
+         evidence=[{"name": "Flood gauge readings", "about": "River flooding", "stance": "supports"}])
+    post(live_graph, "acct:ed", "Floods, no place", minutes=6, issues=[{"name": "River flooding"}])
+    post(live_graph, "acct:fay", "The veto", minutes=7, country="DE", issues=[{"name": "Veto"}],
+         evidence=[{"name": "Flood gauge readings", "about": "Veto", "stance": "supports"}])
+    rows = graph_places.issue_post_places("river flooding")
+    assert len(rows) == 5
+    assert sum(row["country"] == "US" for row in rows) == 4
+    assert all(row["country"] in ("US", None) for row in rows)
+    assert [row["created_at"] for row in rows] == sorted((row["created_at"] for row in rows), reverse=True)
+    # The newest placed post spells the town; clean_area() tidies "st louis" as it tidies any name.
+    assert places.agreed_place(rows) == {"country": "US", "area": "St louis"}
+    assert graph_places.issue_post_places("no such issue") == []
+
+
+def test_q72_counts_a_proposal_for_the_issue_and_not_a_stance(live_graph):
+    post(live_graph, "acct:ada", "Seawalls", minutes=1, country="NL", area="Rotterdam",
+         solutions=[{"name": "Seawalls", "for_issue": "Flooding"}], issues=[{"name": "Flooding"}])
+    post(live_graph, "acct:bob", "Seawalls too", minutes=2, country="NL",
+         solutions=[{"name": "Seawalls", "for_issue": "Flooding"}])
+    post(live_graph, "acct:cy", "I back seawalls", minutes=3, country="FR",
+         solutions=[{"name": "Seawalls", "for_issue": "Flooding", "stance": "approve"}])
+    rows = graph_places.issue_post_places("flooding")
+    # Cy's stance on a solution already in the record proposes nothing, so it is not one of the issue's posts.
+    assert sorted(row["country"] for row in rows) == ["NL", "NL"]
+
+
+def test_q73_reads_the_posts_that_submit_a_piece_of_evidence_or_speak_to_it(live_graph):
+    # Phase C (John, 19 December 2026): "Future statements about that evidence could have the location prefilled."
+    hail = {"name": "Hail storm in Wichita", "about": "Climate change", "stance": "supports"}
+    climate = [{"name": "Climate change"}]
+    post(live_graph, "acct:ada", "Hail", minutes=1, country="US", area="Wichita", issues=climate, evidence=[hail])
+    post(live_graph, "acct:bob", "Hail again", minutes=2, country="US", area="wichita", evidence=[hail])
+    post(live_graph, "acct:cy", "Not that bad", minutes=3, country="US", area="Wichita",
+         evidence=[{"name": "Crop insurance records", "about": "Hail storm in Wichita", "stance": "refutes"}])
+    post(live_graph, "acct:di", "Elsewhere", minutes=4, country="DE", issues=climate,
+         evidence=[{"name": "Crop insurance records", "about": "Climate change", "stance": "supports"}])
+    rows = graph_places.evidence_post_places("hail storm in wichita")
+    assert len(rows) == 3 and {row["country"] for row in rows} == {"US"}
+    assert places.agreed_place(rows) == {"country": "US", "area": "Wichita"}
+    assert graph_places.evidence_post_places("no such evidence") == []

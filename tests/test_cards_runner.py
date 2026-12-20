@@ -110,3 +110,25 @@ def test_reading_at_head_loads_and_lists_what_runs_as_today(capsys):
     assert module.__name__ == "extract_at_ref" and module.SYSTEM_PROMPT == reading.SYSTEM_PROMPT
     changed = cards.differs_at("HEAD")
     assert isinstance(changed, list) and "app/extract.py" not in changed
+
+
+def test_a_place_check_is_run_only_with_the_place_rule(capsys):
+    from types import SimpleNamespace
+    from app.extract import PlaceItem
+
+    class Placed(Fake):
+        def extract(self, *args, **kwargs):
+            result = super().extract(*args, **kwargs)
+            result.place = PlaceItem(country="United States", area="St. Louis")
+            return result
+
+    case = {**CASE, "checks": [{"found": True}, {"place": {"country": "US", "area": "st louis"}}]}
+    wrong = {**CASE, "checks": [{"place": None}]}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        on = SimpleNamespace(place_reading_enabled=True)
+        assert cards.run_case(case, cards.context_candidates(case, None), [Placed(GOOD)], 2, on, pool)[0]["passed"] == 2
+        assert cards.run_case(wrong, cards.context_candidates(case, None), [Placed(GOOD)], 2, on, pool)[0]["passed"] == 0
+        # Without the rule (or a reading from before it) the place check is skipped, not failed.
+        assert cards.run_case(wrong, cards.context_candidates(case, None), [Placed(GOOD)], 2, None, pool)[0]["passed"] == 2
+    assert cards.card_of(Extraction(CardPayload.model_validate(GOOD), "{}", "fake", 1),
+                         SimpleNamespace(place_reading_enabled=True))["place"] is None

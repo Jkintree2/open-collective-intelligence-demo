@@ -25,7 +25,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import graph, extract as reading
 from app.extract import CardPayload, resolve_payload
-from app.payload import PlaceItem, place_needs_country, resolve_place
+from app.payload import PlaceItem, link_key, place_needs_country, resolve_place
 from app.auth import (
     GATE_COOKIE,
     GATE_SECONDS,
@@ -660,7 +660,42 @@ def place_choices() -> Response:
     (John, 9 November 2026), so the account is not read."""
     if not settings.places_enabled:
         return JSONResponse({"message": "Not found"}, status_code=404)
-    return JSONResponse({"not_one_place": places.NOT_ONE_PLACE, "choices": places.choices()})
+    answer = {"not_one_place": places.NOT_ONE_PLACE, "choices": places.choices()}
+    # The Place row filled in for the writer (John, 19 December 2026): named only when on, so with both switches
+    # unset the answer is as it was.
+    if settings.place_prefill_enabled:
+        answer["prefill"] = True
+    if settings.place_reading_enabled:
+        answer["reading"] = True
+    return JSONResponse(answer)
+
+
+SUGGEST_ISSUES, SUGGEST_EVIDENCE = 3, 5
+
+
+@app.get("/api/place/suggest", dependencies=[Depends(require_access)])
+def place_suggestion(issue: list[str] = Query(default=[]), evidence: list[str] = Query(default=[]),
+                     link: list[str] = Query(default=[])) -> Response:
+    """The place earlier statements agree on, for a new statement's Place row (PLACE_PREFILL_ENABLED; John,
+    19 December 2026). Each issue named on the form gives the place its posts agree on (Q72, places.agreed_place),
+    and so does each piece of evidence already in the database, found by its link or its name (Q73); the answer is
+    the one place every piece of evidence with a place agrees on, else the one every issue agrees on."""
+    if not settings.place_prefill_enabled:
+        return JSONResponse({"message": "Not found"}, status_code=404)
+    found, source = None, None
+    if evidence or link:
+        known = graph.candidates()
+        keys = [known.evidence_links.get(link_key(url[:300])) for url in link[:SUGGEST_EVIDENCE]]
+        keys += [key for name in evidence[:SUGGEST_EVIDENCE] if (key := make_key(name[:300])) in known.evidence]
+        keys = [key for key in dict.fromkeys(keys) if key]
+        found = places.one_place([places.agreed_place(graph_places.evidence_post_places(key)) for key in keys])
+        source = "evidence" if found else None
+    if found is None:
+        keys = [key for name in issue[:SUGGEST_ISSUES] if (key := make_key(name[:300]))]
+        found = places.one_place([places.agreed_place(graph_places.issue_post_places(key))
+                                  for key in dict.fromkeys(keys)])
+        source = "issue" if found else None
+    return JSONResponse({"place": found, "source": source})
 
 
 @app.post("/api/extract", dependencies=[Depends(require_access), Depends(require_same_origin)])
@@ -676,15 +711,23 @@ def read_statement(request: Request, data: ReadingRequest) -> Response:
     candidates = graph.candidates() if settings.llm_api_key else reading.Candidates.empty()
     result = reading.extract(data.text, name or "Anonymous", candidates, settings,
                              request_id=_request_id(request), writing_about=_writing_about(data, candidates))
-    return JSONResponse(reading_body(result))
+    return JSONResponse(reading_body(result, place=settings.place_reading_enabled))
 
 
-def reading_body(result) -> dict:
-    """What the form's script gets back from a reading (also a guest's, routes_guest_home)."""
+def reading_body(result, *, place: bool = False) -> dict:
+    """What the form's script gets back from a reading (also a guest's, routes_guest_home, which never asks for a
+    place). With `place` (PLACE_READING_ENABLED) the payload also carries `place_suggested`, the place the
+    statement names, for place.js to offer; the card's script hands the payload to the Place row and never posts
+    it, so the writer's own choice is what Post sends."""
     if result is None:
         return {"payload": {"found": False}, "message": NOT_ANSWERING, "source": "manual"}
     message = ENGLISH_ONLY if not result.payload.language_ok else NOT_FOUND if not result.payload.found else ""
-    return {"payload": result.payload.model_dump(), "message": message,
+    payload = result.payload.model_dump()
+    if place and result.payload.found and result.payload.language_ok and result.place is not None:
+        resolved = resolve_place(result.place)
+        if resolved["place_country"]:
+            payload["place_suggested"] = {"country": resolved["place_country"], "area": resolved["place_area"]}
+    return {"payload": payload, "message": message,
             "source": "model" if result.payload.found else "manual", "extraction_raw": result.extraction_raw,
             "model": result.model, "latency_ms": result.latency_ms, "shortened": result.shortened}
 

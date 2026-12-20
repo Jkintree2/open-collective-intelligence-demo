@@ -110,3 +110,15 @@ def test_the_door_is_off_unless_set_and_never_on_without_accounts():
     on = {**FULL, "DOOR_ENABLED": "true", "ACCOUNTS_ENABLED": "true", "SITE_URL": "https://x.example"}
     assert load_settings(on).door_enabled is True
     assert load_settings({**on, "DOOR_ENABLED": "no"}).door_enabled is False
+
+
+@pytest.mark.parametrize("field, variable", [("place_prefill_enabled", "PLACE_PREFILL_ENABLED"),
+                                             ("place_reading_enabled", "PLACE_READING_ENABLED")])
+def test_the_place_prefill_switches_are_off_unless_set_and_never_on_without_places(field, variable):
+    # 19 December 2026 (John, "Location"): the Place row filled in for the writer, phases A and C
+    # (PLACE_PREFILL_ENABLED) and phase B (PLACE_READING_ENABLED). Each needs PLACES_ENABLED.
+    assert getattr(load_settings(FULL), field) is False
+    assert getattr(load_settings({**FULL, variable: "true"}), field) is False
+    assert getattr(load_settings({**FULL, "PLACES_ENABLED": "true"}), field) is False
+    assert getattr(load_settings({**FULL, variable: "true", "PLACES_ENABLED": "true"}), field) is True
+    assert getattr(load_settings({**FULL, variable: "no", "PLACES_ENABLED": "true"}), field) is False

@@ -1133,6 +1133,30 @@ When a town or area is typed with "Not about one place":
 
 On the edit page the row shows the post's place and can be changed like the rest.
 
+### A place filled in for you
+
+Added 19 December 2026 (John's emails of that day, "Location"). Not client facing: behind `PLACE_PREFILL_ENABLED` (earlier statements on the same issue, and on the same evidence) and `PLACE_READING_ENABLED` (the statement itself), each needing `PLACES_ENABLED`; with both unset the row is exactly as above. The default stays "Not about one place" (John: many statements about Climate change remain not about one place).
+
+When the place is already known, the row fills itself in for a new statement and says where it came from, in one line under the row (the `place-note` style). Every line below is **client facing** and a **draft for John's approval**:
+
+> Filled in from earlier statements about this issue. Change it if this statement is about somewhere else.
+
+From earlier statements about the same evidence (`PLACE_PREFILL_ENABLED`; 03_schema.md, Q73), which beats the issue's:
+
+> Filled in from earlier statements about this evidence. Change it if this statement is about somewhere else.
+
+Read from the statement itself (`PLACE_READING_ENABLED`; 05_extraction.md, "A place read from the statement"):
+
+> Read from your statement. Change it if it is wrong.
+
+Rules (not client facing):
+
+* Earlier statements means anyone's. A place is offered from an issue only when the placed statements behind it all name one country and are more than half of all its statements (03_schema.md, Q72); the town comes too only when they all name the same one. With more than one issue on the form, they must agree, or nothing is offered.
+* Precedence, highest first: the writer's own choice on this form; the place of the post being edited; the statement's own place; the evidence's place; the issue's place; "Not about one place".
+* Any change by the writer removes the line and keeps their choice for this form. An edited post is never filled in.
+* An anonymous statement gets the country only, never the town; ticking "Post anonymously" clears a town that was filled in and keeps the country, and unticking brings it back while the writer has not chosen. The reminder about towns stays.
+* Nothing is stored that was not stored before: Post sends what the row shows.
+
 ### Places in the record
 
 **Under a post** that has a place, in the feed, on issue pages, in search and on My statements:

@@ -4,6 +4,7 @@ country_code() for what an account's free-text country says, and cleaning a town
 from __future__ import annotations
 
 import unicodedata
+from typing import Any
 
 from app.text import clean_name, make_key, normalise
 
@@ -135,3 +136,26 @@ def place_text(code: str | None, area: str | None) -> str | None:
     if not country:
         return None
     return f"{area}, {country}" if area else country
+
+
+def agreed_place(rows: list[dict[str, Any]]) -> dict[str, str | None] | None:
+    """The place earlier posts on one issue or piece of evidence agree on, offered to the form (John, 19 December
+    2026). `rows` holds every post tied to it, placed or not. A place is offered only when the placed posts all
+    name one country and are more than half of all the posts; the town or area too only when every placed post
+    has the same `area_key` (none of them null), spelled as the newest of them spells it. Otherwise None."""
+    placed = [row for row in rows if row.get("country")]
+    if not placed or len(placed) * 2 <= len(rows) or len({row["country"] for row in placed}) != 1:
+        return None
+    keys = {row.get("area_key") for row in placed}
+    newest = max(placed, key=lambda row: row["created_at"])
+    area = newest.get("area") if len(keys) == 1 and None not in keys else None
+    return {"country": placed[0]["country"], "area": area}
+
+
+def one_place(found: list[dict[str, str | None] | None]) -> dict[str, str | None] | None:
+    """The place every issue (or piece of evidence) with a place agrees on, country and town compared as
+    area_key() compares them; None when none has a place or two differ."""
+    placed = [place for place in found if place]
+    if not placed or len({(place["country"], area_key(place["area"])) for place in placed}) != 1:
+        return None
+    return placed[0]

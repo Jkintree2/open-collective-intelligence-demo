@@ -1,5 +1,7 @@
 """Places in the record (03_schema.md, Phase 3, Q43 and Q44): issues near a place, the Near filter's prefill,
-and the places of a page of posts. Read only; the place properties are written with the post."""
+and the places of a page of posts; since 19 December 2026 also Q72 and Q73, the places of the posts behind an issue
+or a piece of evidence, for
+the Place row filled in for the writer. Read only; the place properties are written with the post."""
 
 from typing import Any
 
@@ -47,6 +49,43 @@ WHERE post.id IN $post_ids AND post.place_country IS NOT NULL
 RETURN post.id AS id, post.place_country AS country, post.place_area AS area
 """
 
+# Q72. The place of every post tied to an issue, placed or not, newest first: a CLAIM to the issue, a SUBMIT to
+# evidence whose SUPPORTS or REFUTES from the same post points at it, or a PROPOSE to a solution the issue
+# HAVE_PROPOSED for that post (the merged edge keeps the first post as post_id and the latest other as
+# last_post_id). CLAIM, SUBMIT and PROPOSE are written once per post, so post_id on them names the post. A post
+# that only takes a stance is not one of them. places.agreed_place() decides what, if anything, is offered.
+ISSUE_POST_PLACES = """
+MATCH (i:Issue {key: $key})
+WITH [(:Person)-[c:CLAIM]->(i) | c.post_id]
+   + [(:Person)-[s:SUBMIT]->(:Evidence)-[r:SUPPORTS|REFUTES]->(i) WHERE r.post_id = s.post_id | s.post_id]
+   + [(:Person)-[p:PROPOSE]->(:Solution)<-[h:HAVE_PROPOSED]-(i)
+      WHERE p.post_id IN [h.post_id, h.last_post_id] | p.post_id] AS ids
+UNWIND ids AS id
+WITH DISTINCT id
+MATCH (post:Post {id: id})
+RETURN post.place_country AS country, post.place_area AS area, post.place_area_key AS area_key,
+       post.created_at AS created_at
+ORDER BY created_at DESC
+LIMIT $limit
+"""
+# Q73. The same for a piece of evidence: every post with a SUBMIT to it, and every post whose own evidence
+# SUPPORTS or REFUTES it, from the same post (John, 19 December 2026: "Future statements about that evidence
+# could have the location prefilled").
+EVIDENCE_POST_PLACES = """
+MATCH (e:Evidence {key: $key})
+WITH [(:Person)-[s:SUBMIT]->(e) | s.post_id]
+   + [(:Person)-[s:SUBMIT]->(:Evidence)-[r:SUPPORTS|REFUTES]->(e) WHERE r.post_id = s.post_id | s.post_id] AS ids
+UNWIND ids AS id
+WITH DISTINCT id
+MATCH (post:Post {id: id})
+RETURN post.place_country AS country, post.place_area AS area, post.place_area_key AS area_key,
+       post.created_at AS created_at
+ORDER BY created_at DESC
+LIMIT $limit
+"""
+# The newest posts Q72 and Q73 read; far above a test group's issue or evidence.
+PREFILL_POSTS = 500
+
 
 def issues_near(country: str, area_key: str | None) -> set[str]:
     return {row["key"] for row in _read(ISSUES_NEAR, country=country, area_key=area_key,
@@ -62,3 +101,13 @@ def post_places(post_ids: list[str]) -> dict[str, dict[str, Any]]:
     if not post_ids:
         return {}
     return {row["id"]: row for row in _read(POST_PLACES, post_ids=post_ids)}
+
+
+def issue_post_places(key: str) -> list[dict[str, Any]]:
+    """One row per post tied to the issue (Q72), in places.agreed_place()'s shape."""
+    return _read(ISSUE_POST_PLACES, key=key, limit=PREFILL_POSTS) if key else []
+
+
+def evidence_post_places(key: str) -> list[dict[str, Any]]:
+    """One row per post tied to the piece of evidence (Q73), in places.agreed_place()'s shape."""
+    return _read(EVIDENCE_POST_PLACES, key=key, limit=PREFILL_POSTS) if key else []
