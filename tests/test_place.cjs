@@ -302,6 +302,24 @@ test('the statement is sent for its place only with the switch on, after a readi
   const byHand = await page({}, BOTH);
   await sent(byHand);
   assert.equal(reads(byHand).length, 0);
+  // A reading that answered but found nothing for the form still has a statement with a place in it (John's
+  // Wichita statement, 20 December 2026); one that did not answer at all asks for nothing.
+  const unfound = await page({}, BOTH);
+  await unfound.type('There was unprecedented hail damage in Wichita, Kansas'); await unfound.get('compose').emit('submit');
+  unfound.requests.filter(r => r.url === '/api/extract').at(-1).resolve({payload: {found: false, language_ok: true,
+    issues: [], solutions: [], evidence: []}, message: 'We could not find an issue', source: 'manual', extraction_raw: '{}',
+    model: 'reader', latency_ms: 5});
+  await unfound.flush();
+  assert.equal(reads(unfound).length, 1);
+  reads(unfound)[0].resolve({place: {country: 'US', area: 'Wichita'}}); await unfound.flush();
+  assert.deepEqual([unfound.country.value, unfound.area.value], ['US', 'Wichita']);
+  assert.equal(line(unfound).textContent, FROM_STATEMENT);
+  const silent = await page({}, BOTH);
+  await silent.type('There was unprecedented hail damage in Wichita, Kansas'); await silent.get('compose').emit('submit');
+  silent.requests.filter(r => r.url === '/api/extract').at(-1).resolve({payload: {found: false}, message: 'Not answering',
+    source: 'manual'});
+  await silent.flush();
+  assert.equal(reads(silent).length, 0);
   // The writer chose first: a late answer changes nothing.
   const only = await page({}, {...PLACES, reading: true});
   await read(only);
