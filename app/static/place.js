@@ -87,11 +87,13 @@
         row.hidden = false; show(); changed();
       } catch { /* no Place row: the card works as before */ }
     })();
-    // The place the statement itself names, asked for in a request of its own once a reading has filled the form
-    // in (never for a form opened by hand, which costs nothing). A late or failed answer changes nothing.
+    // The place the statement itself names, asked for in a request of its own once a reading has answered, whether
+    // or not it found anything for the form (John's Wichita statement, 20 December 2026: a reading that finds
+    // nothing still leaves a statement with a place in it). Never for a form opened by hand, or when the language
+    // model did not answer, which cost nothing. A late or failed answer changes nothing.
     async function read(meta) {
-      const statement = text?.value.trim();
-      if (!settings?.reading || chosen || isEditing() || meta?.source !== 'model' || !statement) return;
+      const statement = text?.value.trim(), answered = meta?.source === 'model' || Boolean(meta?.model);
+      if (!settings?.reading || chosen || isEditing() || !answered || !statement) return;
       const asked = turn;
       try {
         const answer = await request('/api/place/read', {text: statement});

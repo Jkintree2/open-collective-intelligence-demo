@@ -56,6 +56,22 @@ separately. Do not put a place rule back into the reading prompt.
   the instructions, not a measured figure.
 * The reply to John with the steps for both switches was sent by the builder on 20 December 2026.
 
+## John's check (20 December 2026) and the branch that follows it
+
+John wrote that the Blu City statement was filled in (United States, St. Louis), and that "There was unprecedented
+hail damage in Wichita, Kansas on 12/15/2026" stayed at "Not about one place". On the site that statement is
+posted as a claim about Climate change only.
+
+* The place request itself reads that statement as United States and Wichita, 6 runs of 6 (deepseek-v4-flash).
+* Two causes fit, and neither could be told apart from outside: `PLACE_READING_ENABLED` is not set on Render, or
+  the reading found nothing for the form, in which case the form asked for no place (it asked only after a
+  reading that found something). With no issues known the reading found nothing in that statement 4 runs of 4;
+  with Climate change known it found the evidence 4 of 4.
+* Branch `claude/place-read-unfound` (not merged when this was written) closes the second: the form asks for the
+  place after any reading that answered, found or not (`app/static/place.js`, `tests/test_place.cjs`,
+  05_extraction.md "When it is asked", the operators' guide). Offline suite 2128 passed, page scripts 190 passed.
+* Open: whether John set `PLACE_READING_ENABLED`, and whether his form was filled in or opened empty.
+
 ## A language model tuned on the record (talked through, nothing built)
 
 Asked on 20 December 2026: whether a language model could one day be tuned on the record, or built for John.
