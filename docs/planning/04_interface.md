@@ -1186,6 +1186,8 @@ With a town or area, near means posts placed in the same town or area; with a co
 >
 > {SITE_NAME} is a small test of a conversational platform for constructing a shared database of issues, evidence, and solutions for collective problem solving. People write statements about issues they care about. The site reads each statement, and extracts the issues, evidence, and solutions into a short form; the person checks and corrects the form; and it joins a database that everyone here can read, ask questions of, and build on. Development of this prototype software began in September of 2026.
 >
+> Accounts to save statements and questions to the shared database are free. Since the project is not supported by advertising, there is no advertising. Development of the prototype software, which is accessible at the GitHub repository for open source software, has been funded entirely by contributions. (John, 30 December 2026; with Ask off it reads "Accounts to save statements to the shared database are free.")
+>
 > **How statements are read and questions are answered**
 >
 > A language model fills in the form from the statement. Nothing joins the database until the writer has checked the form and posted it.

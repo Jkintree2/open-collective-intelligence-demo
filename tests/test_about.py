@@ -141,6 +141,13 @@ def test_it_names_johns_repository_and_the_site_name(about, switch):
             " care about. The site reads each statement, and extracts the issues, evidence, and solutions into a form;"
             " the person checks and corrects the form; and it joins a database that everyone here can read, ask questions of,"
             " and build on. Development of this prototype software began in September of 2026.</p>") in html
+    # His second paragraph, word for word with Ask on (30 December 2026); with Ask off it leaves out "and questions".
+    free = ("<p>Accounts to save statements and questions to the shared database are free. Since the project is not"
+            " supported by advertising, there is no advertising. Development of the prototype software, which is accessible"
+            " at the GitHub repository for open source software, has been funded entirely by contributions.</p>")
+    assert free in html
+    switch(ask_enabled=False)
+    assert "<p>Accounts to save statements to the shared database are free." in about.client.get("/about").text
 
 
 def test_its_own_copy_has_no_technical_words_or_dashes(about):
