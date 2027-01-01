@@ -1188,6 +1188,8 @@ With a town or area, near means posts placed in the same town or area; with a co
 >
 > Accounts to save statements and questions to the shared database are free. Since the project is not supported by advertising, there is no advertising. Development of the prototype software, which is accessible at the GitHub repository for open source software, has been funded entirely by contributions. (John, 30 December 2026; with Ask off it reads "Accounts to save statements to the shared database are free.")
 >
+> {the repository's address, as a link} (John, 31 December 2026: "Just below the sentence in the new paragraph")
+>
 > **How statements are read and questions are answered**
 >
 > A language model fills in the form from the statement. Nothing joins the database until the writer has checked the form and posted it.
