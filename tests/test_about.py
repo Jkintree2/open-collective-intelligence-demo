@@ -145,7 +145,9 @@ def test_it_names_johns_repository_and_the_site_name(about, switch):
     free = ("<p>Accounts to save statements and questions to the shared database are free. Since the project is not"
             " supported by advertising, there is no advertising. Development of the prototype software, which is accessible"
             " at the GitHub repository for open source software, has been funded entirely by contributions.</p>")
-    assert free in html
+    # Just below it, the link to the GitHub project (John, 31 December 2026); the Software section keeps its own.
+    link = f'<p><a href="{about_site.REPOSITORY}" rel="noopener noreferrer">{about_site.REPOSITORY}</a></p>'
+    assert free + "\n" + link in html
     switch(ask_enabled=False)
     assert "<p>Accounts to save statements to the shared database are free." in about.client.get("/about").text
 
